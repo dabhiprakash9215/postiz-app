@@ -8,19 +8,19 @@ import MediumProvider from '@gitroom/frontend/components/new-launch/providers/me
 import HashnodeProvider from '@gitroom/frontend/components/new-launch/providers/hashnode/hashnode.provider';
 import FacebookProvider from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.provider';
 import InstagramProvider from '@gitroom/frontend/components/new-launch/providers/instagram/instagram.collaborators';
-import YoutubeProvider from '@gitroom/frontend/components/new-launch/providers/youtube/youtube.provider';
-import TiktokProvider from '@gitroom/frontend/components/new-launch/providers/tiktok/tiktok.provider';
-import PinterestProvider from '@gitroom/frontend/components/new-launch/providers/pinterest/pinterest.provider';
+import YoutubeProvider, { FixedYoutubeProvider } from '@gitroom/frontend/components/new-launch/providers/youtube/youtube.provider';
+import TiktokProvider, { FixedTikTokInboxProvider } from '@gitroom/frontend/components/new-launch/providers/tiktok/tiktok.provider';
+import PinterestProvider, { FixedPinterestProvider } from '@gitroom/frontend/components/new-launch/providers/pinterest/pinterest.provider';
 import DribbbleProvider from '@gitroom/frontend/components/new-launch/providers/dribbble/dribbble.provider';
 import ThreadsProvider from '@gitroom/frontend/components/new-launch/providers/threads/threads.provider';
 import DiscordProvider from '@gitroom/frontend/components/new-launch/providers/discord/discord.provider';
 import SlackProvider from '@gitroom/frontend/components/new-launch/providers/slack/slack.provider';
 import KickProvider from '@gitroom/frontend/components/new-launch/providers/kick/kick.provider';
-import TwitchProvider from '@gitroom/frontend/components/new-launch/providers/twitch/twitch.provider';
+import TwitchProvider, { FixedTwitchProvider } from '@gitroom/frontend/components/new-launch/providers/twitch/twitch.provider';
 import MastodonProvider from '@gitroom/frontend/components/new-launch/providers/mastodon/mastodon.provider';
 import BlueskyProvider from '@gitroom/frontend/components/new-launch/providers/bluesky/bluesky.provider';
 import LemmyProvider from '@gitroom/frontend/components/new-launch/providers/lemmy/lemmy.provider';
-import WarpcastProvider from '@gitroom/frontend/components/new-launch/providers/warpcast/warpcast.provider';
+import WarpcastProvider, { FixedFarcasterProvider } from '@gitroom/frontend/components/new-launch/providers/warpcast/warpcast.provider';
 import TelegramProvider from '@gitroom/frontend/components/new-launch/providers/telegram/telegram.provider';
 import NostrProvider from '@gitroom/frontend/components/new-launch/providers/nostr/nostr.provider';
 import VkProvider from '@gitroom/frontend/components/new-launch/providers/vk/vk.provider';
@@ -31,15 +31,57 @@ import { GeneralPreviewComponent } from '@gitroom/frontend/components/launches/g
 import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { Button } from '@gitroom/react/form/button';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { PostComment } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+import { PostComment, withProvider } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
 import WordpressProvider from '@gitroom/frontend/components/new-launch/providers/wordpress/wordpress.provider';
 import ListmonkProvider from '@gitroom/frontend/components/new-launch/providers/listmonk/listmonk.provider';
-import GmbProvider from '@gitroom/frontend/components/new-launch/providers/gmb/gmb.provider';
+import GmbProvider, { FixedGmbProvider } from '@gitroom/frontend/components/new-launch/providers/gmb/gmb.provider';
 import MoltbookProvider from '@gitroom/frontend/components/new-launch/providers/moltbook/moltbook.provider';
 import SkoolProvider from '@gitroom/frontend/components/new-launch/providers/skool/skool.provider';
-import WhopProvider from '@gitroom/frontend/components/new-launch/providers/whop/whop.provider';
+import WhopProvider, { FixedWhopProvider } from '@gitroom/frontend/components/new-launch/providers/whop/whop.provider';
 import MeweProvider from '@gitroom/frontend/components/new-launch/providers/mewe/mewe.provider';
-import TumblrProvider from '@gitroom/frontend/components/new-launch/providers/tumblr/tumblr.provider';
+import TumblrProvider, { FixedTumblrProvider } from '@gitroom/frontend/components/new-launch/providers/tumblr/tumblr.provider';
+import ArticleChannelProvider, { FixedLemmyProvider } from '@gitroom/frontend/components/new-launch/providers/article-channel.provider';
+
+const fixedChannel = (maximumCharacters: number) => withProvider({
+  comments: false,
+  postComment: PostComment.POST,
+  minimumCharacters: [],
+  SettingsComponent: null,
+  maximumCharacters,
+});
+
+const FixedLinkedInChannel = fixedChannel(3000);
+const FixedInstagramChannel = fixedChannel(2200);
+
+const FixedChannelProviders: Partial<Record<string, ReturnType<typeof fixedChannel>>> = {
+  devto: ArticleChannelProvider,
+  discord: fixedChannel(2000),
+  facebook: fixedChannel(15000),
+  gmb: FixedGmbProvider,
+  hashnode: ArticleChannelProvider,
+  instagram: FixedInstagramChannel,
+  'instagram-standalone': FixedInstagramChannel,
+  kick: fixedChannel(500),
+  lemmy: FixedLemmyProvider,
+  linkedin: FixedLinkedInChannel,
+  'linkedin-page': FixedLinkedInChannel,
+  listmonk: ArticleChannelProvider,
+  moltbook: ArticleChannelProvider,
+  pinterest: FixedPinterestProvider,
+  reddit: ArticleChannelProvider,
+  slack: fixedChannel(4000),
+  telegram: fixedChannel(4096),
+  threads: fixedChannel(500),
+  tiktok: FixedTikTokInboxProvider,
+  tumblr: FixedTumblrProvider,
+  twitch: FixedTwitchProvider,
+  vk: fixedChannel(2048),
+  whop: FixedWhopProvider,
+  wordpress: ArticleChannelProvider,
+  wrapcast: FixedFarcasterProvider,
+  x: fixedChannel(280),
+  youtube: FixedYoutubeProvider,
+};
 
 export const Providers = [
   {
@@ -246,12 +288,13 @@ export const ShowAllProviders = forwardRef((props, ref) => {
         </IntegrationContext.Provider>
       )}
       {selectedIntegrations.map((integration) => {
-        const { component: ProviderComponent } = Providers.find(
+        const channel = integration.integration;
+        const component = Providers.find(
           (provider) =>
-            provider.identifier === integration.integration.identifier
-        ) || {
-          component: Empty,
-        };
+            provider.identifier === channel.identifier
+        )?.component || Empty;
+        const ProviderComponent =
+          (channel.fixedPublishChannel && FixedChannelProviders[channel.identifier]) || component;
 
         return (
           <ProviderComponent

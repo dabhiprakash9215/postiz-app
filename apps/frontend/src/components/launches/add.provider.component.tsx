@@ -20,6 +20,7 @@ import clsx from 'clsx';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import copy from 'copy-to-clipboard';
 import { capitalize } from 'lodash';
+import { useSWRConfig } from 'swr';
 const resolver = classValidatorResolver(ApiKeyDto);
 
 export const useAddProvider = (update?: () => void, invite?: boolean) => {
@@ -167,6 +168,7 @@ export const CustomVariables: FC<{
     validation: string;
     type: 'text' | 'password';
     hint?: string;
+    optional?: boolean;
   }>;
   close?: () => void;
   identifier: string;
@@ -176,6 +178,8 @@ export const CustomVariables: FC<{
   const { close, gotoUrl, identifier, variables, onboarding } = props;
   const fetch = useFetch();
   const modals = useModals();
+  const toaster = useToaster();
+  const { mutate } = useSWRConfig();
   const schema = useMemo(() => {
     return object({
       ...variables.reduce((aIcc, item) => {
@@ -184,11 +188,10 @@ export const CustomVariables: FC<{
           splitter.slice(1, -1).join('/'),
           splitter.pop()
         );
+        const field = string().matches(regex, `${item.label} is invalid`);
         return {
           ...aIcc,
-          [item.key]: string()
-            .matches(regex, `${item.label} is invalid`)
-            .required(),
+          [item.key]: item.optional ? field.optional() : field.required(),
         };
       }, {}),
     });
@@ -218,7 +221,32 @@ export const CustomVariables: FC<{
       if (response.status === 402) {
         return;
       }
-      const { url } = await response.json();
+      const { url, directConnect, message } = await response.json();
+      if (!response.ok || !url) {
+        toaster.show(message || 'Could not start the connection.', 'warning');
+        return;
+      }
+
+      if (directConnect) {
+        try {
+          const connect = await fetch(`/integrations/social-connect/${identifier}`, {
+            method: 'POST',
+            body: JSON.stringify({ ...data, state: url }),
+          });
+          if (!connect.ok) {
+            const error = await connect.json().catch(() => ({}));
+            toaster.show(error.message || 'Could not connect the channel.', 'warning');
+            return;
+          }
+          void mutate('/integrations/list');
+          modals.closeAll();
+          gotoUrl(`/launches?added=${identifier}${onboarding ? '&onboarding=true' : ''}`);
+        } catch {
+          toaster.show('Could not connect the channel.', 'warning');
+        }
+        return;
+      }
+
       modals.closeAll();
       gotoUrl(
         `/integrations/social/${identifier}?state=${url}&code=${Buffer.from(
@@ -226,7 +254,7 @@ export const CustomVariables: FC<{
         ).toString('base64')}${onboarding ? '&onboarding=true' : ''}`
       );
     },
-    [variables, onboarding]
+    [fetch, gotoUrl, identifier, modals, mutate, onboarding, toaster]
   );
 
   const t = useT();
@@ -268,7 +296,9 @@ export const CustomVariables: FC<{
             </div>
           ))}
           <div>
-            <Button type="submit">{t('connect', 'Connect')}</Button>
+            <Button type="submit" loading={methods.formState.isSubmitting}>
+              {t('connect', 'Connect')}
+            </Button>
           </div>
         </form>
       </FormProvider>
@@ -500,6 +530,7 @@ export const AddProviderComponent: FC<{
       validation: string;
       type: 'text' | 'password';
       hint?: string;
+      optional?: boolean;
     }>;
   }>;
   article: Array<{
@@ -531,6 +562,7 @@ export const AddProviderComponent: FC<{
           defaultValue?: string;
           type: 'text' | 'password';
           hint?: string;
+          optional?: boolean;
         }>
       ) =>
       async () => {

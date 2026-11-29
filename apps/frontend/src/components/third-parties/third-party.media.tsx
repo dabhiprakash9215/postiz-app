@@ -175,7 +175,7 @@ export const ThirdPartyMedia: FC<{
     refreshWhenOffline: false,
   });
 
-  if (isLoading || !data.length) {
+  if (isLoading || !data?.length) {
     return null;
   }
 

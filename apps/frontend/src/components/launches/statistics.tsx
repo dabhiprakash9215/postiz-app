@@ -11,6 +11,7 @@ interface AnalyticsData {
   label: string;
   data: Array<{ total: number; date: string }>;
   percentageChange: number;
+  snapshot?: boolean;
   average?: boolean;
 }
 
@@ -90,7 +91,7 @@ export const StatisticsModal: FC<{
                 <h3 className="text-[18px] font-[500]">
                   {t('post_analytics', 'Post Analytics')}
                 </h3>
-                <div className="max-w-[150px]">
+                {!analyticsData[0].snapshot && <div className="max-w-[150px]">
                   <Select
                     label=""
                     name="date"
@@ -105,7 +106,7 @@ export const StatisticsModal: FC<{
                       </option>
                     ))}
                   </Select>
-                </div>
+                </div>}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[16px]">
                 {analyticsData.map((p: AnalyticsData, index: number) => {

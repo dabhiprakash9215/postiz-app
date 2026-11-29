@@ -9,8 +9,30 @@ import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.v
 import { useFieldArray } from 'react-hook-form';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { Button } from '@gitroom/react/form/button';
+import { Input } from '@gitroom/react/form/input';
 import { Subreddit } from './subreddit';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+
+const FarcasterCastSettings: FC = () => {
+  const { register } = useSettings();
+
+  return (
+    <>
+      <Input label="Channel ID (optional)" placeholder="farcaster" {...register('channel')} />
+      <Input label="Public HTTPS embed URL (optional)" {...register('embed1')} />
+      <Input label="Second public HTTPS embed URL (optional)" {...register('embed2')} />
+    </>
+  );
+};
+
+export const FixedFarcasterProvider = withProvider({
+  comments: false,
+  postComment: PostComment.POST,
+  minimumCharacters: [],
+  SettingsComponent: FarcasterCastSettings,
+  maximumCharacters: 320,
+});
+
 const WrapcastProvider: FC = () => {
   const { register, control } = useSettings();
   const { fields, append, remove } = useFieldArray({

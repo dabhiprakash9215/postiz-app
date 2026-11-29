@@ -183,7 +183,7 @@ export const Component: FC<{
           !modal.fullScreen && 'pb-[50px]'
         )}
       >
-        <div className="relative flex-1">
+        <div className="relative flex-1 flex items-center justify-center min-h-full w-full">
           <div
             style={
               modal.top
@@ -191,25 +191,22 @@ export const Component: FC<{
                 : {}
             }
             className={clsx(
-              'absolute min-w-full mobile:w-full',
+              'w-full flex justify-center',
               !modal.fullScreen
                 ? modal.top
-                  ? ''
-                  : 'min-h-full pt-[100px] pb-[100px] mobile:pt-[24px] mobile:pb-[24px] mobile:px-[8px]'
-                : 'h-screen mobile:h-dvh',
-              modal.size && modal.height
-                ? 'flex justify-center items-center'
-                : 'top-0 left-0'
+                  ? 'items-start px-[24px] mobile:px-[12px]'
+                  : 'items-center min-h-full p-[24px] mobile:p-[12px]'
+                : 'h-screen mobile:h-dvh items-stretch'
             )}
           >
             <div
               className={clsx(
                 !modal.removeLayout &&
-                  'gap-[32px] p-[28px] mobile:gap-[20px] mobile:p-[16px]',
-                'bg-newBgColorInner border border-newBorder shadow-menu mx-auto flex flex-col w-fit rounded-[20px] mobile:rounded-[16px] relative mobile:!max-w-full',
+                  'gap-[20px] p-[28px] mobile:gap-[16px] mobile:p-[20px]',
+                'bg-newBgColorInner border border-newBorder shadow-[0_24px_60px_-15px_rgba(20,20,23,0.18)] mx-auto flex flex-col rounded-[24px] mobile:rounded-[18px] relative max-w-[92vw] mobile:!max-w-full',
                 modal.destructive && 'border-2 border-red-500/70',
-                modal.size ? '' : 'min-w-[600px] mobile:min-w-0 mobile:w-full',
-                modal.fullScreen && 'h-full'
+                modal.size ? 'w-fit' : 'w-fit min-w-[420px] mobile:min-w-0 mobile:w-full',
+                modal.fullScreen && 'h-full w-full !max-w-full !rounded-none'
               )}
               {...((!!modal.size || !!modal.height || !!modal.maxSize) && {
                 style: {
@@ -359,20 +356,12 @@ export const DecisionModal: FC<{
   const { closeCurrent } = useModals();
   return (
     <div className="flex flex-col">
-      <div className="max-w-[600px]">{description}</div>
-      <div className="flex gap-[12px] mt-[16px]">
-        <Button
-          className={destructive ? '!bg-red-600 hover:!bg-red-700' : undefined}
-          onClick={() => {
-            resolution(true);
-            closeCurrent();
-          }}
-        >
-          {approveLabel}
-        </Button>
+      <div className="text-[14px] text-textItemBlur leading-relaxed">{description}</div>
+      <div className="flex items-center justify-end gap-[10px] mt-[24px]">
         {!onlyApprove && (
           <Button
             secondary={true}
+            className="!rounded-full !px-[18px] !h-[40px]"
             onClick={() => {
               resolution(false);
               closeCurrent();
@@ -381,6 +370,18 @@ export const DecisionModal: FC<{
             {cancelLabel}
           </Button>
         )}
+        <Button
+          className={clsx(
+            '!rounded-full !px-[20px] !h-[40px]',
+            destructive ? '!bg-red-600 hover:!bg-red-700' : ''
+          )}
+          onClick={() => {
+            resolution(true);
+            closeCurrent();
+          }}
+        >
+          {approveLabel}
+        </Button>
       </div>
     </div>
   );
@@ -430,6 +431,7 @@ export const useDecisionModal = () => {
       return new Promise<boolean>((res) => {
         modals.openModal({
           title,
+          size: '440px',
           askClose: false,
           destructive,
           onClose: () => res(false),

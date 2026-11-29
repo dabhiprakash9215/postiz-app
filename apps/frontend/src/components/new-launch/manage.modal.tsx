@@ -44,6 +44,7 @@ import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { capitalize, sortBy } from 'lodash';
 import { SelectCustomer } from '@gitroom/frontend/components/launches/select.customer';
 import { CopilotPopup } from '@copilotkit/react-ui';
+import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { DummyCodeComponent } from '@gitroom/frontend/components/new-launch/dummy.code.component';
 import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
 import {
@@ -82,7 +83,9 @@ import {
 export const ManageModal: FC<AddEditModalProps> = (props) => {
   const t = useT();
   const fetch = useFetch();
+  const { copilotEnabled } = useVariables();
   const ref = useRef(null);
+  const newPostGroup = useRef<string | null>(null);
   const existingData = useExistingData();
   const [loading, setLoading] = useState(false);
   const toaster = useToaster();
@@ -173,7 +176,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   // a channel of the post as the channels dialogs list it
   const channelRow = (p: (typeof existingPosts)[number]) => {
     const integration = integrations.find((i) => i.id === p.integration);
-    const state = p.posts?.[0]?.state;
+    const state = String(p.posts?.[0]?.state ?? '');
     return {
       id: p.integration,
       name: integration?.name,
@@ -182,6 +185,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       status:
         state === 'PUBLISHED'
           ? t('published', 'Published')
+          : state === 'INBOX_DELIVERED'
+          ? 'Sent to TikTok inbox'
           : state === 'ERROR'
           ? t('channel_failed', 'Failed')
           : state === 'DRAFT'
@@ -346,7 +351,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         return;
       }
 
-      await Promise.all(
+      const results = await Promise.all(
         groups.map((group) =>
           fetch(`/posts/${group}`, {
             method: 'DELETE',
@@ -354,6 +359,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         )
       );
       mutate();
+      const failed = results.find((result) => !result.ok);
+      if (failed) {
+        const { message } = await failed.json().catch(() => ({}));
+        toaster.show(message || t('could_not_delete_post', 'Could not delete the post.'), 'warning');
+        setLoading(false);
+        return;
+      }
       modal.closeAll();
       return;
     }
@@ -376,13 +388,19 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       setLoading(false);
       return;
     }
-    await fetch(`/posts/${existingData.group}`, {
+    const response = await fetch(`/posts/${existingData.group}`, {
       method: 'DELETE',
     });
     mutate();
+    if (!response.ok) {
+      const { message } = await response.json().catch(() => ({}));
+      toaster.show(message || t('could_not_delete_post', 'Could not delete the post.'), 'warning');
+      setLoading(false);
+      return;
+    }
     modal.closeAll();
     return;
-  }, [existingData, mutate, modal, integrations, date, channelDates]);
+  }, [existingData, mutate, modal, integrations, date, channelDates, fetch, t, toaster]);
 
   const schedule = useCallback(
     (type: 'draft' | 'now' | 'schedule' | 'update') => async () => {
@@ -705,7 +723,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       const integrationById = (id: string) =>
         selectedIntegrations.find((p) => p.integration.id === id);
 
-      const group = existingData.group || makeId(10);
+      const group = existingData.group || (newPostGroup.current ??= makeId(10));
 
       const posts = allValues.map((post: any) => ({
         integration: {
@@ -917,7 +935,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
             if (!response.ok) {
               if (response.status !== 402) {
-                const { message } = await response.json().catch(() => ({}));
+                const { message, group: savedGroup } = await response.json().catch(() => ({}));
+                saved = saved || typeof savedGroup === 'string';
                 toaster.show(
                   typeof message === 'string'
                     ? message
@@ -1503,11 +1522,12 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           />
         </BottomSheet>
       )}
-      <CopilotPopup
-        className="mobile:!z-[460] mobile:!bottom-[112px]"
-        hitEscapeToClose={false}
-        clickOutsideToClose={true}
-        instructions={`
+      {copilotEnabled && (
+        <CopilotPopup
+          className="mobile:!z-[460] mobile:!bottom-[112px]"
+          hitEscapeToClose={false}
+          clickOutsideToClose={true}
+          instructions={`
 You are an assistant that help the user to schedule their social media posts,
 Here are the things you can do:
 - Add a new comment / post to the list of posts
@@ -1518,14 +1538,15 @@ Here are the things you can do:
 Post content can be added using the addPostContentFor{num} function.
 After using the addPostFor{num} it will create a new addPostContentFor{num+ 1} function.
 `}
-        labels={{
-          title: t('your_assistant', 'Your Assistant'),
-          initial: t(
-            'assistant_initial_message',
-            'Hi! I can help you to refine your social media posts.'
-          ),
-        }}
-      />
+          labels={{
+            title: t('your_assistant', 'Your Assistant'),
+            initial: t(
+              'assistant_initial_message',
+              'Hi! I can help you to refine your social media posts.'
+            ),
+          }}
+        />
+      )}
     </div>
   );
 };

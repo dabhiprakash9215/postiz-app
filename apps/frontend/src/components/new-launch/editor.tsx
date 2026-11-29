@@ -150,7 +150,7 @@ function EditorCopilot({
 }: {
   content: string[];
   onChange: (content: string[]) => void;
-}) {
+}): null {
   useCopilotReadable({
     description: 'Current content of posts',
     value: content,
@@ -669,6 +669,14 @@ export const Editor: FC<{
     childButton,
     comments,
   } = props;
+  const attachmentsDisabled = props.selectedIntegration.length === 1 &&
+    props.selectedIntegration.some(({ integration }) =>
+      integration.allowsAttachments === false || (integration.fixedPublishChannel && integration.editor === 'markdown')
+    );
+  const videoOnly = props.selectedIntegration.length === 1 &&
+    props.selectedIntegration.some(({ integration }) =>
+      integration.fixedPublishChannel && ['youtube', 'tiktok'].includes(integration.identifier)
+    );
   const [id] = useState(makeId(10));
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const t = useT();
@@ -697,6 +705,16 @@ export const Editor: FC<{
   // inline images go into the content, which only holds pictures
   const filterFiles = useCallback(
     (files: File[]) => {
+      if (attachmentsDisabled) {
+        return [];
+      }
+      if (videoOnly) {
+        const videos = files.filter((file) => file.type === 'video/mp4');
+        if (videos.length !== files.length) {
+          toaster.show('Choose an MP4 video for this channel.', 'warning');
+        }
+        return videos;
+      }
       if (!inlineImages) {
         return files;
       }
@@ -714,7 +732,7 @@ export const Editor: FC<{
 
       return images;
     },
-    [inlineImages, toaster, t]
+    [attachmentsDisabled, videoOnly, inlineImages, toaster, t]
   );
 
   const onDrop = useCallback(
@@ -1028,7 +1046,8 @@ export const Editor: FC<{
               <div className="flex bg-newBgColorInner rounded-b-[6px] cursor-default">
                 {setImages && (
                   <MultiMediaComponent
-                    mediaNotAvailable={num > 0 && comments === 'no-media'}
+                    mediaType={videoOnly ? 'video' : undefined}
+                    mediaNotAvailable={attachmentsDisabled || (num > 0 && comments === 'no-media')}
                     allData={allValues}
                     text={valueWithoutHtml}
                     label={t('attachments', 'Attachments')}

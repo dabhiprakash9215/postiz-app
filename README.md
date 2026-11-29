@@ -132,6 +132,8 @@
 
 To have the project up and running, please follow the [Quick Start Guide](https://docs.postiz.com/quickstart)
 
+For this checkout's architecture, local setup, deployment and source file index, see the [Postiz Project Guide](docs/PROJECT-GUIDE.md).
+
 ## Sponsor Postiz
 
 We now offer a few options to sponsor Postiz:

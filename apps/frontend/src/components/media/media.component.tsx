@@ -735,6 +735,7 @@ export const MediaBox: FC<{
 export const MultiMediaComponent: FC<{
   label: string;
   description: string;
+  mediaType?: 'video';
   mediaNotAvailable?: boolean;
   dummy: boolean;
   allData: {
@@ -842,11 +843,11 @@ export const MultiMediaComponent: FC<{
         <MediaBox
           setMedia={changeMedia}
           closeModal={close}
-          type={insertInContent ? 'image' : undefined}
+          type={insertInContent ? 'image' : props.mediaType}
         />
       ),
     });
-  }, [changeMedia, insertInContent, t]);
+  }, [changeMedia, insertInContent, props.mediaType, t]);
 
   const clearMedia = useCallback(
     (topIndex: number) => () => {

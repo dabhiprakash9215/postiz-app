@@ -5,6 +5,7 @@ import { useCustomProviderFunction } from '@gitroom/frontend/components/launches
 import { Select } from '@gitroom/react/form/select';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useWatch } from 'react-hook-form';
 
 export const WhopExperienceSelect: FC<{
   name: string;
@@ -19,48 +20,46 @@ export const WhopExperienceSelect: FC<{
   const { onChange, name, companyId } = props;
   const t = useT();
   const customFunc = useCustomProviderFunction();
-  const [experiences, setExperiences] = useState([]);
-  const { getValues } = useSettings();
-  const [currentExperience, setCurrentExperience] = useState<
-    string | undefined
-  >();
-  const onChangeInner = (event: {
-    target: {
-      value: string;
-      name: string;
-    };
-  }) => {
-    setCurrentExperience(event.target.value);
-    onChange(event);
-  };
+  const [experiences, setExperiences] = useState<{ id: string; name: string }[]>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const { control } = useSettings();
+  const currentExperience = useWatch({ control, name });
   useEffect(() => {
+    setExperiences(undefined);
+    setLoadFailed(false);
     if (!companyId) {
-      setExperiences([]);
-      setCurrentExperience(undefined);
       return;
     }
+    let active = true;
     customFunc
       .get('experiences', { id: companyId })
-      .then((data) => setExperiences(data));
+      .then((data) => {
+        if (!active) return;
+        if (Array.isArray(data)) setExperiences(data);
+        else setLoadFailed(true);
+      }).catch(() => {
+        if (active) setLoadFailed(true);
+      });
+    return () => { active = false; };
   }, [companyId]);
-  useEffect(() => {
-    const settings = getValues()[name];
-    if (settings) {
-      setCurrentExperience(settings);
-    }
-  }, []);
-  if (!companyId || !experiences.length) {
+  if (loadFailed) {
+    return <p role="alert">Could not load Whop forums.</p>;
+  }
+  if (!companyId || !experiences) {
     return null;
+  }
+  if (!experiences.length) {
+    return <p>No forums found for this company.</p>;
   }
   return (
     <Select
       name={name}
       label="Select Forum"
-      onChange={onChangeInner}
-      value={currentExperience}
+      onChange={onChange}
+      value={currentExperience || ''}
     >
       <option value="">{t('select_1', '--Select--')}</option>
-      {experiences.map((experience: any) => (
+      {experiences.map((experience) => (
         <option key={experience.id} value={experience.id}>
           {experience.name}
         </option>

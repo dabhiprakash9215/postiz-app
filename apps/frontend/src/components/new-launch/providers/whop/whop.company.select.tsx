@@ -18,7 +18,8 @@ export const WhopCompanySelect: FC<{
   const { onChange, name } = props;
   const t = useT();
   const customFunc = useCustomProviderFunction();
-  const [companies, setCompanies] = useState([]);
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>();
+  const [loadFailed, setLoadFailed] = useState(false);
   const { getValues } = useSettings();
   const [currentCompany, setCurrentCompany] = useState<string | undefined>();
   const onChangeInner = (event: {
@@ -31,14 +32,28 @@ export const WhopCompanySelect: FC<{
     onChange(event);
   };
   useEffect(() => {
-    customFunc.get('companies').then((data) => setCompanies(data));
+    let active = true;
+    customFunc.get('companies').then((data) => {
+      if (!active) return;
+      if (Array.isArray(data)) setCompanies(data);
+      else setLoadFailed(true);
+    }).catch(() => {
+      if (active) setLoadFailed(true);
+    });
     const settings = getValues()[props.name];
     if (settings) {
       setCurrentCompany(settings);
     }
+    return () => { active = false; };
   }, []);
-  if (!companies.length) {
+  if (loadFailed) {
+    return <p role="alert">Could not load Whop companies.</p>;
+  }
+  if (!companies) {
     return null;
+  }
+  if (!companies.length) {
+    return <p>No Whop companies found.</p>;
   }
   return (
     <Select
@@ -48,7 +63,7 @@ export const WhopCompanySelect: FC<{
       value={currentCompany}
     >
       <option value="">{t('select_1', '--Select--')}</option>
-      {companies.map((company: any) => (
+      {companies.map((company) => (
         <option key={company.id} value={company.id}>
           {company.name}
         </option>

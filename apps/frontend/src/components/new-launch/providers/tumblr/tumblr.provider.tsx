@@ -21,12 +21,15 @@ const TumblrSettings = () => {
   );
 };
 
-export default withProvider({
+const tumblrSettings: Parameters<typeof withProvider>[0] = {
   comments: false,
   postComment: PostComment.POST,
   minimumCharacters: [],
   SettingsComponent: TumblrSettings,
-  CustomPreviewComponent: undefined,
   dto: TumblrDto,
   maximumCharacters: 32768,
-});
+};
+
+export const FixedTumblrProvider = withProvider({ ...tumblrSettings, dto: undefined, maximumCharacters: 15000 });
+
+export default withProvider(tumblrSettings);

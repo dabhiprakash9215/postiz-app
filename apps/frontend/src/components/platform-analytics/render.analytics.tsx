@@ -1,5 +1,4 @@
 import { FC, useCallback, useMemo, useState } from 'react';
-import { Integration } from '@prisma/client';
 import useSWR from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { ChartSocial } from '@gitroom/frontend/components/analytics/chart-social';
@@ -169,7 +168,7 @@ const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
 };
 
 export const RenderAnalytics: FC<{
-  integration: Integration;
+  integration: { id: string; identifier: string; internalId: string };
   date: number;
 }> = (props) => {
   const { integration, date } = props;
@@ -178,14 +177,18 @@ export const RenderAnalytics: FC<{
 
   const load = useCallback(async () => {
     setLoading(true);
-    const load = (
-      await fetch(`/analytics/${integration.id}?date=${date}`)
-    ).json();
-    setLoading(false);
-    return load;
+    try {
+      const response = await fetch(`/analytics/${integration.id}?date=${date}`);
+      if (!response.ok) {
+        throw new Error('Could not load analytics.');
+      }
+      return await response.json();
+    } finally {
+      setLoading(false);
+    }
   }, [integration, date]);
 
-  const { data } = useSWR(`/analytics-${integration?.id}-${date}`, load, {
+  const { data, error, mutate } = useSWR(`/analytics-${integration?.id}-${date}`, load, {
     refreshInterval: 0,
     refreshWhenHidden: false,
     revalidateOnFocus: false,
@@ -196,23 +199,16 @@ export const RenderAnalytics: FC<{
   });
 
   const refreshChannel = useCallback(
-    (
-        integrationData: Integration & {
-          identifier: string;
-        }
-      ) =>
-      async () => {
-        const { url } = await (
-          await fetch(
-            `/integrations/social/${integrationData.identifier}?refresh=${integrationData.internalId}`,
-            {
-              method: 'GET',
-            }
-          )
-        ).json();
-        window.location.href = url;
-      },
-    []
+    async () => {
+      const { url } = await (
+        await fetch(
+          `/integrations/social/${integration.identifier}?refresh=${integration.internalId}`,
+          { method: 'GET' }
+        )
+      ).json();
+      window.location.href = url;
+    },
+    [fetch, integration.identifier, integration.internalId]
   );
 
   const t = useT();
@@ -239,8 +235,18 @@ export const RenderAnalytics: FC<{
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[16px]">
-      {data?.length === 0 && (
-        <EmptyState onRefresh={refreshChannel(integration as any)} />
+      {error && (
+        <p role="alert" className="col-span-full">
+          {t('could_not_load_analytics', 'Could not load analytics.')}{' '}
+          <button type="button" onClick={() => void mutate()} className="underline">
+            {t('retry', 'Retry')}
+          </button>
+        </p>
+      )}
+      {data?.length === 0 && !error && (
+        <EmptyState
+          onRefresh={integration.identifier === 'bluesky' ? () => void mutate() : refreshChannel}
+        />
       )}
       {data?.map((item: AnalyticsDataItem, index: number) => (
         <AnalyticsCard

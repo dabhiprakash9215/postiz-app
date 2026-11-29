@@ -19,6 +19,7 @@ export const PinterestBoard: FC<{
 
   const customFunc = useCustomProviderFunction();
   const [orgs, setOrgs] = useState<undefined | any[]>();
+  const [loadFailed, setLoadFailed] = useState(false);
   const { getValues } = useSettings();
   const [currentMedia, setCurrentMedia] = useState<string | undefined>();
   const onChangeInner = (event: {
@@ -31,12 +32,17 @@ export const PinterestBoard: FC<{
     onChange(event);
   };
   useEffect(() => {
-    customFunc.get('boards').then((data) => setOrgs(data));
+    customFunc.get('boards')
+      .then((data) => Array.isArray(data) ? setOrgs(data) : setLoadFailed(true))
+      .catch(() => setLoadFailed(true));
     const settings = getValues()[props.name];
     if (settings) {
       setCurrentMedia(settings);
     }
   }, []);
+  if (loadFailed) {
+    return <p role="alert">Could not load your Pinterest boards.</p>;
+  }
   if (!orgs) {
     return null;
   }

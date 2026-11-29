@@ -20,6 +20,31 @@ import { TiktokPreview } from '@gitroom/frontend/components/new-launch/providers
 import { TikTokMusicSelector } from '@gitroom/frontend/components/new-launch/providers/tiktok/tiktok.music';
 import { TikTokLocationSelector } from '@gitroom/frontend/components/new-launch/providers/tiktok/tiktok.location';
 
+const TikTokInboxSettings: FC = () => {
+  const { integration } = useIntegration();
+  const { register } = useSettings();
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p>Send one MP4 up to 50 MiB to {integration?.name || 'your TikTok account'}.</p>
+      <p>Open the notification in the TikTok app to add a caption, edit and publish the video.</p>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" {...register('inboxConsent')} />
+        I want to send this video to my TikTok inbox
+      </label>
+    </div>
+  );
+};
+
+export const FixedTikTokInboxProvider = withProvider({
+  postComment: PostComment.POST,
+  comments: false,
+  minimumCharacters: [],
+  SettingsComponent: TikTokInboxSettings,
+  CustomPreviewComponent: TiktokPreview,
+  maximumCharacters: 15000,
+});
+
 const TikTokSettings: FC<{
   values?: any;
 }> = (props) => {

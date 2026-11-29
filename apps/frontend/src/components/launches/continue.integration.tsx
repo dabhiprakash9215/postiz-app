@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HttpStatusCode } from 'axios';
 import { useRouter } from 'next/navigation';
 import { Redirect } from '@gitroom/frontend/components/layout/redirect';
@@ -17,6 +17,7 @@ interface TwoStepState {
   onboarding: boolean;
   pages: any[];
   returnURL?: string;
+  dashboardOnly?: boolean;
 }
 
 interface SuccessState {
@@ -38,17 +39,18 @@ export const ContinueIntegration: FC<{
   const [twoStepState, setTwoStepState] = useState<TwoStepState | null>(null);
   const [successState, setSuccessState] = useState<SuccessState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const callbackStarted = useRef(false);
 
   // Helper to handle navigation - redirects if logged or returnURL exists, otherwise shows inline
   const navigateOrShow = useCallback(
-    (path: string, returnURL: string | undefined, successMessage: string) => {
+    (path: string, returnURL: string | undefined, successMessage: string, dashboardOnly = false) => {
       if (returnURL) {
         // If returnURL exists, always redirect to it with the path params
         const params = path.includes('?') ? path.split('?')[1] : '';
         // a returnURL of the public API may carry its own query string
         const separator = returnURL.includes('?') ? '&' : '?';
         push(params ? `${returnURL}${separator}${params}` : returnURL);
-      } else if (logged) {
+      } else if (logged || dashboardOnly) {
         // If logged in without returnURL, use normal navigation
         push(path);
       } else {
@@ -66,7 +68,7 @@ export const ContinueIntegration: FC<{
         refresh: searchParams.refresh || '',
       };
     }
-    if (provider === 'x') {
+    if (provider === 'x' && searchParams.oauth_token) {
       return {
         state: searchParams.oauth_token || '',
         code: searchParams.oauth_verifier || '',
@@ -106,6 +108,8 @@ export const ContinueIntegration: FC<{
   }, []);
 
   useEffect(() => {
+    if (callbackStarted.current) return;
+    callbackStarted.current = true;
     (async () => {
       const timezone = String(newDayjs().utcOffset());
 
@@ -165,6 +169,7 @@ export const ContinueIntegration: FC<{
         pages,
         returnURL,
         extensionToken,
+        dashboardOnly,
       } = await data.json();
       const onboarding = resOnboarding || searchParams.onboarding === 'true';
 
@@ -197,12 +202,13 @@ export const ContinueIntegration: FC<{
       }
 
       // If it's a two-step provider, show the selection UI inline
-      if (inBetweenSteps && !searchParams.refresh) {
+      if (inBetweenSteps && (dashboardOnly || !searchParams.refresh)) {
         setTwoStepState({
           integrationId: id,
           onboarding,
           pages: pages || [],
           returnURL,
+          dashboardOnly,
         });
         return;
       }
@@ -212,7 +218,8 @@ export const ContinueIntegration: FC<{
           onboarding ? '&onboarding=true' : ''
         }`,
         returnURL,
-        'Channel Updated'
+        'Channel Updated',
+        dashboardOnly
       );
     })();
   }, []);
@@ -225,7 +232,7 @@ export const ContinueIntegration: FC<{
 
       try {
         // Use public or authenticated endpoint based on the flow
-        const endpoint = logged
+        const endpoint = logged || twoStepState.dashboardOnly
           ? `/integrations/provider/${twoStepState.integrationId}/connect`
           : `/integrations/public/provider/${twoStepState.integrationId}/connect`;
 
@@ -237,7 +244,7 @@ export const ContinueIntegration: FC<{
 
         // Logged into another organization than the one the channel is added
         // to (a connect link or an invite link): save it by the connection state
-        if (logged && response.status === HttpStatusCode.NotFound) {
+        if (logged && !twoStepState.dashboardOnly && response.status === HttpStatusCode.NotFound) {
           response = await fetch(
             `/integrations/public/provider/${twoStepState.integrationId}/connect`,
             {
@@ -264,7 +271,8 @@ export const ContinueIntegration: FC<{
             twoStepState.onboarding ? '&onboarding=true' : ''
           }`,
           twoStepState.returnURL,
-          'Channel Added'
+          'Channel Added',
+          twoStepState.dashboardOnly
         );
       } finally {
         setIsSaving(false);
@@ -335,22 +343,26 @@ export const ContinueIntegration: FC<{
   // Show the two-step selection UI
   if (twoStepState && Provider) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-newBgColor text-btnText relative overflow-hidden">
+      <div className="flex flex-1 min-h-screen w-full py-[32px] items-center justify-center bg-newBgColor text-btnText relative overflow-hidden">
         <ToolTip />
         {/* Background gradient decoration */}
-        <div className="absolute inset-0 opacity-30 pointer-events-none">
-          <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#FF5B1F] rounded-full blur-[120px]" />
-          <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-[#FFB399] rounded-full blur-[120px]" />
+        <div className="absolute inset-0 opacity-35 pointer-events-none">
+          <div className="absolute top-[15%] left-[10%] w-[340px] h-[340px] bg-[#FF5B1F] rounded-full blur-[130px]" />
+          <div className="absolute bottom-[15%] right-[10%] w-[280px] h-[280px] bg-[#FFB399] rounded-full blur-[120px]" />
         </div>
 
         {/* Content */}
-        <div className="relative z-10 w-full max-w-[550px] mx-auto px-[20px]">
-          <div className="bg-newBgColorInner border border-newBorder shadow-card rounded-[20px] p-[32px] flex flex-col gap-[24px]">
-            <div className="flex flex-col gap-[8px] text-center">
-              <h1 className="text-[24px] font-[700]">
+        <div className="relative z-10 w-full max-w-[540px] mx-auto px-[20px]">
+          <div className="bg-newBgColorInner border border-newBorder shadow-[0_24px_60px_-15px_rgba(20,20,23,0.12)] rounded-[24px] p-[32px] mobile:p-[22px] flex flex-col gap-[24px]">
+            <div className="flex flex-col items-center gap-[8px] text-center">
+              <div className="inline-flex items-center gap-[6px] px-[12px] py-[4px] rounded-full bg-boxFocused border border-[#FF5B1F]/20 text-[11.5px] font-[600] text-[#FF5B1F] mb-[4px]">
+                <span className="w-[6px] h-[6px] rounded-full bg-[#FF5B1F]" />
+                {providerDisplayName} Integration
+              </div>
+              <h1 className="text-[24px] font-[700] tracking-[-0.02em] text-btnText">
                 {t('configure_your_channel', 'Configure Your Channel')}
               </h1>
-              <p className="text-[14px] text-textItemBlur">
+              <p className="text-[13.5px] text-textItemBlur max-w-[380px]">
                 {t(
                   'select_the_page_or_account',
                   `Select the ${providerDisplayName} page or account you want to connect.`
@@ -385,12 +397,13 @@ export const ContinueIntegration: FC<{
                 initialData={twoStepState.pages}
                 isSaving={isSaving}
                 onBack={
-                  logged || twoStepState.returnURL
+                  logged || twoStepState.dashboardOnly || twoStepState.returnURL
                     ? () =>
                         navigateOrShow(
                           '/launches',
                           twoStepState.returnURL,
-                          'Channel setup cancelled'
+                          'Channel setup cancelled',
+                          twoStepState.dashboardOnly
                         )
                     : undefined
                 }
@@ -404,7 +417,7 @@ export const ContinueIntegration: FC<{
 
   if (error) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-newBgColor text-btnText relative overflow-hidden">
+      <div className="flex flex-1 min-h-screen w-full py-[32px] items-center justify-center bg-newBgColor text-btnText relative overflow-hidden">
         {/* Background gradient decoration */}
         <div className="absolute inset-0 opacity-30 pointer-events-none">
           <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#FF5B1F] rounded-full blur-[120px]" />

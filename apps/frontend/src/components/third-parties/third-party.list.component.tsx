@@ -136,7 +136,7 @@ export const ThirdPartyListComponent: FC<{ reload: () => void }> = (props) => {
 
   return (
     <div className="grid grid-cols-4 tablet:grid-cols-3 mobile:!grid-cols-2 gap-[10px] justify-items-center justify-center">
-      {data?.map((p: any) => (
+      {Array.isArray(data) && data.map((p: any) => (
         <div
           onClick={
             p.installUrl

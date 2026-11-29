@@ -27,7 +27,7 @@ const PinterestSettings: FC = () => {
     </div>
   );
 };
-export default withProvider({
+const pinterestSettings: Parameters<typeof withProvider>[0] = {
   postComment: PostComment.COMMENT,
   minimumCharacters: [],
   comments: false,
@@ -35,4 +35,8 @@ export default withProvider({
   CustomPreviewComponent: PinterestPreview,
   dto: PinterestSettingsDto,
   maximumCharacters: 500,
-});
+};
+
+export const FixedPinterestProvider = withProvider({ ...pinterestSettings, dto: undefined });
+
+export default withProvider(pinterestSettings);

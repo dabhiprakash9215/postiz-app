@@ -149,23 +149,52 @@ export function withContinueProvider<TItem, TSelection>(
 
     return (
       <div className="flex flex-col gap-[20px]">
-        <div>{t(titleKey, titleDefault)}</div>
-        <div className="grid grid-cols-3 justify-items-center select-none cursor-pointer gap-[10px]">
+        <div className="text-[12px] font-[700] uppercase tracking-wider text-textItemBlur">
+          {t(titleKey, titleDefault)}
+        </div>
+        <div
+          className={clsx(
+            'grid justify-items-center select-none gap-[12px]',
+            filteredData.length === 1
+              ? 'grid-cols-1 max-w-[260px] mx-auto w-full'
+              : filteredData.length === 2
+              ? 'grid-cols-2'
+              : 'grid-cols-2 sm:grid-cols-3'
+          )}
+        >
           {filteredData.map((item) => {
             const disabled = getDisabledMessage?.(item);
+            const selected = isSelected(item, selection);
             return (
               <div
                 key={getItemId(item)}
                 className={clsx(
-                  'flex flex-col w-full text-center gap-[10px] border border-input p-[10px] rounded-[8px]',
+                  'relative flex flex-col items-center justify-center w-full text-center gap-[12px] border p-[18px] rounded-[16px] transition-all duration-150 [&_img]:w-[64px] [&_img]:h-[64px] [&_img]:rounded-full [&_img]:object-cover [&_img]:mx-auto [&_img]:border [&_img]:border-newBorder [&_img]:shadow-sm font-[600] text-[14px] text-btnText',
                   disabled
-                    ? 'opacity-50 cursor-not-allowed'
-                    : 'hover:bg-seventh',
-                  isSelected(item, selection) && 'bg-seventh border-primary'
+                    ? 'opacity-50 cursor-not-allowed bg-newBgColor border-newBorder'
+                    : 'cursor-pointer',
+                  !disabled &&
+                    !selected &&
+                    'bg-newBgColor border-newBorder hover:border-[#FF5B1F]/45 hover:bg-boxHover',
+                  selected &&
+                    'bg-boxFocused border-[#FF5B1F] ring-2 ring-[#FF5B1F]/15 shadow-[0_6px_20px_-6px_rgba(255,91,31,0.28)]'
                 )}
                 onClick={disabled ? undefined : handleSelect(item)}
               >
-                {renderItem(item, isSelected(item, selection))}
+                {selected && (
+                  <div className="absolute top-[10px] end-[10px] w-[20px] h-[20px] rounded-full bg-[#FF5B1F] text-white flex items-center justify-center shadow-sm">
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                      <path
+                        d="M2.5 6L5 8.5L9.5 3.5"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+                )}
+                {renderItem(item, selected)}
                 {!!disabled && (
                   <div className="flex items-center justify-center gap-[6px] text-[12px]">
                     <span>
@@ -203,15 +232,25 @@ export function withContinueProvider<TItem, TSelection>(
             );
           })}
         </div>
-        <div className="flex gap-[10px]">
-          <Button disabled={!selection || isSaving} loading={isSaving} onClick={handleSave}>
-            {t('save', 'Save')}
-          </Button>
+        <div className="flex items-center gap-[10px] pt-[4px]">
           {!!onBack && hasDisabled && (
-            <Button type="button" secondary={true} onClick={onBack}>
+            <Button
+              type="button"
+              secondary={true}
+              className="!rounded-full !h-[46px] !px-[20px]"
+              onClick={onBack}
+            >
               {t('back_to_postiz', 'Back to Postiz')}
             </Button>
           )}
+          <Button
+            disabled={!selection || isSaving}
+            loading={isSaving}
+            onClick={handleSave}
+            className="flex-1 !rounded-full !h-[46px] text-[14.5px] font-[600] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.45)]"
+          >
+            {t('save', 'Connect Channel')}
+          </Button>
         </div>
       </div>
     );

@@ -20,6 +20,9 @@ const WhopSettings: FC = () => {
   const onCompanyChange = (event: {
     target: { value: string; name: string };
   }) => {
+    if (event.target.value !== selectedCompany) {
+      form.setValue('experience', '', { shouldDirty: true });
+    }
     setSelectedCompany(event.target.value);
     companyRegister.onChange(event);
   };
@@ -36,11 +39,14 @@ const WhopSettings: FC = () => {
   );
 };
 
-export default withProvider({
+const whopSettings: Parameters<typeof withProvider>[0] = {
   postComment: PostComment.COMMENT,
   minimumCharacters: [],
   SettingsComponent: WhopSettings,
-  CustomPreviewComponent: undefined,
   dto: WhopDto,
   maximumCharacters: 50000,
-});
+};
+
+export const FixedWhopProvider = withProvider({ ...whopSettings, comments: false, dto: undefined, maximumCharacters: 15000 });
+
+export default withProvider(whopSettings);

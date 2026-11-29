@@ -98,6 +98,8 @@ export const CalendarContext = createContext({
 });
 
 export interface Integrations {
+  fixedPublishChannel?: boolean;
+  allowsAttachments?: boolean;
   name: string;
   originalName?: string;
   id: string;

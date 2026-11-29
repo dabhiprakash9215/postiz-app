@@ -24,11 +24,7 @@ import clsx from 'clsx';
 import SafeImage from '@gitroom/react/helpers/safe.image';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { useMediaSettingsValues } from '@gitroom/frontend/components/new-launch/media.settings.section';
-
-class Empty {
-  @IsOptional()
-  empty: string;
-}
+import { Empty } from '@gitroom/frontend/components/new-launch/providers/empty.dto';
 
 export { PostComment } from '@gitroom/frontend/components/new-launch/providers/post-comment.enum';
 import { PostComment } from '@gitroom/frontend/components/new-launch/providers/post-comment.enum';
@@ -119,10 +115,10 @@ export const withProvider = function <T extends object>(params: {
         typeof maximumCharacters === 'number'
           ? maximumCharacters
           : maximumCharacters(
-              JSON.parse(
-                selectedIntegration.integration.additionalSettings || '[]'
-              )
+            JSON.parse(
+              selectedIntegration.integration.additionalSettings || '[]'
             )
+          )
       );
 
       if (isGlobal) {
@@ -143,10 +139,10 @@ export const withProvider = function <T extends object>(params: {
           typeof maximumCharacters === 'number'
             ? maximumCharacters
             : maximumCharacters(
-                JSON.parse(
-                  selectedIntegration.integration.additionalSettings || '[]'
-                )
+              JSON.parse(
+                selectedIntegration.integration.additionalSettings || '[]'
               )
+            )
         );
       }
     }, [justCurrent, current, isGlobal, setTotalChars]);
@@ -220,10 +216,10 @@ export const withProvider = function <T extends object>(params: {
               typeof maximumCharacters === 'number'
                 ? maximumCharacters
                 : maximumCharacters(
-                    JSON.parse(
-                      selectedIntegration.integration.additionalSettings || '[]'
-                    )
-                  ),
+                  JSON.parse(
+                    selectedIntegration.integration.additionalSettings || '[]'
+                  )
+                ),
           };
         },
         getValues: () => {
@@ -293,11 +289,11 @@ export const withProvider = function <T extends object>(params: {
                     typeof maximumCharacters === 'number'
                       ? maximumCharacters
                       : maximumCharacters(
-                          JSON.parse(
-                            selectedIntegration.integration
-                              .additionalSettings || '[]'
-                          )
+                        JSON.parse(
+                          selectedIntegration.integration
+                            .additionalSettings || '[]'
                         )
+                      )
                   }
                 />
               ) : (
@@ -306,11 +302,11 @@ export const withProvider = function <T extends object>(params: {
                     typeof maximumCharacters === 'number'
                       ? maximumCharacters
                       : maximumCharacters(
-                          JSON.parse(
-                            selectedIntegration.integration
-                              .additionalSettings || '[]'
-                          )
+                        JSON.parse(
+                          selectedIntegration.integration
+                            .additionalSettings || '[]'
                         )
+                      )
                   }
                 />
               ))}
@@ -348,7 +344,7 @@ export const withProvider = function <T extends object>(params: {
                   )}
                 </div>,
                 document.querySelector('#social-settings') ||
-                  document.createElement('div')
+                document.createElement('div')
               )}
             {current &&
               !SettingsComponent &&
@@ -356,7 +352,7 @@ export const withProvider = function <T extends object>(params: {
               createPortal(
                 <style>{`#wrapper-settings {display: none !important;} #social-empty {display: block !important;}`}</style>,
                 document.querySelector('#social-settings') ||
-                  document.createElement('div')
+                document.createElement('div')
               )}
           </div>
         </FormProvider>
@@ -382,11 +378,11 @@ export const withProvider = function <T extends object>(params: {
 export const getProviderSettingsMeta = (component: unknown) => {
   return (component as any)?.__settings as
     | {
-        SettingsComponent: FC<{ values?: any }> | null;
-        CustomPreviewComponent?: FC<{ maximumCharacters?: number }>;
-        dto?: any;
-        postComment: PostComment;
-        maximumCharacters?: number | ((settings: any) => number);
-      }
+      SettingsComponent: FC<{ values?: any }> | null;
+      CustomPreviewComponent?: FC<{ maximumCharacters?: number }>;
+      dto?: any;
+      postComment: PostComment;
+      maximumCharacters?: number | ((settings: any) => number);
+    }
     | undefined;
 };

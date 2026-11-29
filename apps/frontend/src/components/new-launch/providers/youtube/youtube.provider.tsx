@@ -44,7 +44,7 @@ const madeForKids = [
 const YoutubeSettings: FC = () => {
   const t = useT();
   const { register, control, setValue } = useSettings();
-  const { value } = useIntegration();
+  const { value, integration } = useIntegration();
   // the thumbnail is set from the media settings now, older posts may still
   // carry one here, and it wins over the media thumbnail
   const thumbnail = useWatch({ control, name: 'thumbnail' });
@@ -85,7 +85,7 @@ const YoutubeSettings: FC = () => {
       <Select
         label="Privacy Status"
         {...register('type', {
-          value: 'public',
+          value: integration?.fixedPublishChannel ? 'private' : 'public',
         })}
       >
         {type.map((t) => (
@@ -137,7 +137,7 @@ const YoutubeSettings: FC = () => {
     </div>
   );
 };
-export default withProvider({
+const youtubeSettings: Parameters<typeof withProvider>[0] = {
   postComment: PostComment.COMMENT,
   comments: false,
   minimumCharacters: [],
@@ -145,4 +145,8 @@ export default withProvider({
   CustomPreviewComponent: YoutubePreview,
   dto: YoutubeSettingsDto,
   maximumCharacters: 5000,
-});
+};
+
+export const FixedYoutubeProvider = withProvider({ ...youtubeSettings, dto: undefined });
+
+export default withProvider(youtubeSettings);

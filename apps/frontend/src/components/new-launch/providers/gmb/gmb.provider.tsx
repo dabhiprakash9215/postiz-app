@@ -1,12 +1,13 @@
 'use client';
 
-import { FC, useCallback, useEffect } from 'react';
+import { FC } from 'react';
 import {
   PostComment,
   withProvider,
 } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
 import { GmbSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/gmb.settings.dto';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { Input } from '@gitroom/react/form/input';
 import { Select } from '@gitroom/react/form/select';
 import { useWatch } from 'react-hook-form';
@@ -63,6 +64,8 @@ const callToActionTypes = [
 
 const GmbSettings: FC = () => {
   const { register, control } = useSettings();
+  const { integration } = useIntegration();
+  const fixed = integration?.fixedPublishChannel;
   const topicType = useWatch({ control, name: 'topicType' });
   const callToActionType = useWatch({ control, name: 'callToActionType' });
 
@@ -81,20 +84,20 @@ const GmbSettings: FC = () => {
         ))}
       </Select>
 
-      <Select
+      {(!fixed || topicType !== 'OFFER') && <Select
         label="Call to Action"
         {...register('callToActionType', {
           value: 'NONE',
         })}
       >
-        {callToActionTypes.map((t) => (
+        {callToActionTypes.filter((action) => !fixed || action.value !== 'GET_OFFER').map((t) => (
           <option key={t.value} value={t.value}>
             {t.label}
           </option>
         ))}
-      </Select>
+      </Select>}
 
-      {callToActionType &&
+      {(!fixed || topicType !== 'OFFER') && callToActionType &&
         callToActionType !== 'NONE' &&
         callToActionType !== 'CALL' && (
           <Input
@@ -104,11 +107,11 @@ const GmbSettings: FC = () => {
           />
         )}
 
-      {topicType === 'EVENT' && (
+      {(topicType === 'EVENT' || (fixed && topicType === 'OFFER')) && (
         <div className="flex flex-col gap-[10px] mt-[10px] p-[15px] border border-input rounded-[8px]">
-          <div className="text-[14px] font-medium mb-[5px]">Event Details</div>
+          <div className="text-[14px] font-medium mb-[5px]">{topicType === 'OFFER' ? 'Offer Schedule' : 'Event Details'}</div>
           <Input
-            label="Event Title"
+            label={topicType === 'OFFER' ? 'Offer Title' : 'Event Title'}
             placeholder="Event name"
             {...register('eventTitle')}
           />
@@ -155,15 +158,19 @@ const GmbSettings: FC = () => {
           />
         </div>
       )}
+      {fixed && <Input label="Public HTTPS photo URL (optional)" {...register('photoUrl')} />}
     </div>
   );
 };
 
-export default withProvider({
+const gmbSettings: Parameters<typeof withProvider>[0] = {
   postComment: PostComment.POST,
   minimumCharacters: [],
   SettingsComponent: GmbSettings,
-  CustomPreviewComponent: undefined,
   dto: GmbSettingsDto,
   maximumCharacters: 1500,
-});
+};
+
+export const FixedGmbProvider = withProvider({ ...gmbSettings, comments: false, dto: undefined });
+
+export default withProvider(gmbSettings);

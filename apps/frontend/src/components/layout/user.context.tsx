@@ -12,6 +12,7 @@ export const UserContext = createContext<
       orgId: string;
       tier: PricingInnerInterface;
       publicApi: string;
+      publicApiMode?: 'organization-key';
       role: 'USER' | 'ADMIN' | 'SUPERADMIN';
       totalChannels: number;
       isLifetime?: boolean;
@@ -27,6 +28,7 @@ export const ContextWrapper: FC<{
     tier: 'FREE' | 'STANDARD' | 'PRO' | 'ULTIMATE' | 'TEAM';
     role: 'USER' | 'ADMIN' | 'SUPERADMIN';
     publicApi: string;
+    publicApiMode?: 'organization-key';
     totalChannels: number;
   };
   children: ReactNode;

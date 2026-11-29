@@ -83,12 +83,15 @@ const TwitchSettings: FC = () => {
   );
 };
 
-export default withProvider({
+const twitchSettings: Parameters<typeof withProvider>[0] = {
   postComment: PostComment.COMMENT,
   comments: 'no-media',
   minimumCharacters: [],
   SettingsComponent: TwitchSettings,
-  CustomPreviewComponent: undefined,
   dto: TwitchDto,
   maximumCharacters: 500,
-});
+};
+
+export const FixedTwitchProvider = withProvider({ ...twitchSettings, comments: false, dto: undefined });
+
+export default withProvider(twitchSettings);

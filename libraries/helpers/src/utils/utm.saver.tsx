@@ -1,14 +1,14 @@
 'use client';
 
 import { FC, useCallback, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'react-router-dom';
 import { useLocalStorage } from '@mantine/hooks';
 import { useFireEvents } from '@gitroom/helpers/utils/use.fire.events';
 
 const UtmSaver: FC = () => {
-  const query = useSearchParams();
+  const [query] = useSearchParams();
   const [value, setValue] = useLocalStorage({ key: 'utm', defaultValue: '' });
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   const fireEvents = useFireEvents();
 
   // the Facebook pixel StartTrial is sent by the backend once Stripe confirms

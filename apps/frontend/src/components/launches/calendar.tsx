@@ -286,9 +286,16 @@ const usePostActions = (onMutate?: () => void) => {
         return;
       }
 
-      await fetch(`/posts/${post.group}`, {
+      const response = await fetch(`/posts/${post.group}`, {
         method: 'DELETE',
       });
+
+      if (!response.ok) {
+        const { message } = await response.json().catch(() => ({}));
+        toaster.show(message || t('could_not_delete_post', 'Could not delete the post.'), 'warning');
+        mutate();
+        return;
+      }
 
       toaster.show(
         t('post_deleted_successfully', 'Post deleted successfully'),
@@ -779,6 +786,7 @@ export const CalendarColumn: FC<{
   randomHour?: boolean;
 }> = memo((props) => {
   const t = useT();
+  const toaster = useToaster();
 
   const { getDate, randomHour } = props;
   const user = useUser();
@@ -914,25 +922,27 @@ export const CalendarColumn: FC<{
       if (!item.interval) {
         changeDate(item.id, getDate);
       }
-      const { status } = await fetch(`/posts/${item.id}/date`, {
+      const response = await fetch(`/posts/${item.id}/date`, {
         method: 'PUT',
         body: JSON.stringify({
           date: getDate.utc().format('YYYY-MM-DDTHH:mm:ss'),
           action,
         }),
       });
-      if (status !== 500) {
-        if (item.interval || action === 'schedule') {
-          reloadCalendarView();
-          return;
-        }
+      if (!response.ok) {
+        const { message } = await response.json().catch(() => ({}));
+        toaster.show(message || t('could_not_change_post_date', 'Could not change the post date.'), 'warning');
+        reloadCalendarView();
         return;
+      }
+      if (item.interval || action === 'schedule') {
+        reloadCalendarView();
       }
     },
     collect: (monitor) => ({
       canDrop: isBeforeNow ? false : !!monitor.canDrop() && !!monitor.isOver(),
     }),
-  }), [posts, isBeforeNow]);
+  }), [posts, isBeforeNow, fetch, reloadCalendarView, changeDate, toaster, t]);
 
   const addModal = useCallback(async () => {
     const set: any = !sets.length
@@ -1210,7 +1220,7 @@ const CalendarItem: FC<{
   missingRelease?: () => void;
   openPost: () => void;
   integrations: Integrations[];
-  state: State;
+  state: State | 'INBOX_DELIVERED';
   display: 'day' | 'week' | 'month';
   showTime?: boolean;
   post: Post & {
@@ -1249,6 +1259,7 @@ const CalendarItem: FC<{
   const [{ opacity }, dragRef] = useDrag(
     () => ({
       type: 'post',
+      canDrag: state !== 'INBOX_DELIVERED',
       item: {
         id: post.id,
         interval: !!post.intervalInDays,
@@ -1258,7 +1269,7 @@ const CalendarItem: FC<{
         opacity: monitor.isDragging() ? 0 : 1,
       }),
     }),
-    []
+    [state]
   );
   return (
     <div
@@ -1268,7 +1279,8 @@ const CalendarItem: FC<{
         'w-full flex h-full flex-1 flex-col group',
         'relative',
         state === 'ERROR' && 'rounded-[10px] ring-2 ring-red-500',
-        state === 'PUBLISHED' && 'rounded-[10px] ring-2 ring-green-500'
+        state === 'PUBLISHED' && 'rounded-[10px] ring-2 ring-green-500',
+        state === 'INBOX_DELIVERED' && 'rounded-[10px] ring-2 ring-blue-500'
       )}
       style={{
         opacity,
@@ -1296,6 +1308,11 @@ const CalendarItem: FC<{
         >
           ✓
         </div>
+      )}
+      {state === 'INBOX_DELIVERED' && (
+        <span className="absolute -top-[6px] -start-[6px] z-20 rounded bg-blue-600 px-1 text-[10px] text-white">
+          Sent to TikTok inbox
+        </span>
       )}
       {showCreationMethodBadge && (
         <div className="absolute -bottom-[4px] -right-[4px] z-10">

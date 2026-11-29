@@ -53,7 +53,7 @@ export const PlatformAnalytics = () => {
       }
       return true;
     });
-    return int.filter((f: any) => allowedIntegrations.includes(f.identifier));
+    return int.filter((f: any) => f.analyticsSupported || allowedIntegrations.includes(f.identifier));
   }, []);
   const { data, isLoading } = useSWR('analytics-list', load, {
     revalidateOnFocus: false,
@@ -92,7 +92,7 @@ export const PlatformAnalytics = () => {
         'x',
         'tiktok',
         'tiktok-business',
-      ].indexOf(currentIntegration.identifier) !== -1
+      ].indexOf(currentIntegration.identifier) !== -1 || currentIntegration.analyticsSupported
     ) {
       arr.push({
         key: 7,
@@ -112,7 +112,7 @@ export const PlatformAnalytics = () => {
         'x',
         'tiktok',
         'tiktok-business',
-      ].indexOf(currentIntegration.identifier) !== -1
+      ].indexOf(currentIntegration.identifier) !== -1 || currentIntegration.analyticsSupported
     ) {
       arr.push({
         key: 30,

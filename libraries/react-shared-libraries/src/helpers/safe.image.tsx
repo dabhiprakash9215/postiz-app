@@ -1,10 +1,11 @@
 'use client';
 
-import { FC } from 'react';
-import { ImageProps } from 'next/image';
+import React, { FC } from 'react';
 
-type SafeImageProps = Omit<ImageProps, 'src'> & {
+type SafeImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
   src: string;
+  fill?: boolean;
+  priority?: boolean;
 };
 
 const SafeImage: FC<SafeImageProps> = ({
