@@ -52,7 +52,7 @@ export function ForgotReturn({ token }: { token: string }) {
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)}>
         <div>
-          <h1 className="text-3xl font-bold text-start mb-4 cursor-pointer">
+          <h1 className="text-[28px] font-[700] tracking-[-0.02em] text-btnText text-start mb-4">
             {t('forgot_password_1', 'Forgot Password')}
           </h1>
         </div>
@@ -74,14 +74,21 @@ export function ForgotReturn({ token }: { token: string }) {
                 placeholder={t('label_repeat_password', 'Repeat Password')}
               />
             </div>
-            <div className="text-center mt-6">
+            <div className="text-center mt-5">
               <div className="w-full flex">
-                <Button type="submit" className="flex-1" loading={loading}>
+                <Button
+                  type="submit"
+                  className="flex-1 !h-[48px] !rounded-full text-[15px]"
+                  loading={loading}
+                >
                   {t('change_password', 'Change Password')}
                 </Button>
               </div>
-              <p className="mt-4 text-sm">
-                <Link href="/auth/login" className="underline cursor-pointer">
+              <p className="mt-5 text-[13px]">
+                <Link
+                  href="/auth/login"
+                  className="text-[#FF5B1F] hover:text-[#E84B14] font-[600] hover:underline cursor-pointer"
+                >
                   {t('go_back_to_login', 'Go back to login')}
                 </Link>
               </p>
@@ -89,14 +96,17 @@ export function ForgotReturn({ token }: { token: string }) {
           </>
         ) : (
           <>
-            <div className="text-start mt-6">
+            <div className="text-start mt-4 text-[14px] text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-[12px] p-4 leading-[1.6]">
               {t(
                 'we_successfully_reset_your_password_you_can_now_login_with_your',
                 'We successfully reset your password. You can now login with your'
               )}
             </div>
-            <p className="mt-4 text-sm">
-              <Link href="/auth/login" className="underline cursor-pointer">
+            <p className="mt-5 text-[13px]">
+              <Link
+                href="/auth/login"
+                className="text-[#FF5B1F] hover:text-[#E84B14] font-[600] hover:underline cursor-pointer"
+              >
                 {t('go_back_to_login', 'Go back to login')}
               </Link>
             </p>

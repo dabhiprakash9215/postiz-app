@@ -42,10 +42,21 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 
 export const AgentChat: FC = () => {
-  const { backendUrl } = useVariables();
+  const { backendUrl, copilotEnabled } = useVariables();
   const params = useParams<{ id: string }>();
   const { properties } = useContext(PropertiesContext);
   const t = useT();
+
+  if (!copilotEnabled) {
+    return (
+      <div className="flex-1 p-6 text-newTextColor">
+        {t(
+          'agent_setup_required',
+          'Set OPENAI_API_KEY to enable the Postiz agent.'
+        )}
+      </div>
+    );
+  }
 
   return (
     <CopilotKit

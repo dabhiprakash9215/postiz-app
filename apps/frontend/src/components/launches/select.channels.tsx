@@ -102,8 +102,10 @@ export const SelectChannels: FC<{
         data-tooltip-content={t('select_channels_tooltip', 'Select Channels')}
         onClick={openClose}
         className={clsx(
-          'relative z-[20] cursor-pointer h-[42px] rounded-[8px] px-[12px] border flex items-center',
-          open || !allSelected ? 'border-[#612BD3]' : 'border-newColColor'
+          'relative z-[20] cursor-pointer h-[42px] rounded-[10px] px-[12px] border flex items-center transition-colors',
+          open || !allSelected
+            ? 'border-[#FF5B1F] text-[#FF5B1F] bg-boxFocused'
+            : 'border-newBorder hover:border-[#FF5B1F]/40'
         )}
       >
         <FilterIcon />

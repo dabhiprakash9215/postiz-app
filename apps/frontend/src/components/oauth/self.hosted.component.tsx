@@ -144,7 +144,7 @@ export const OAuthSelfHosted: FC<{
           disabled={
             submitting || !instanceUrl.trim() || (askEmail && !email.trim())
           }
-          className="flex-1 bg-[#612BD3] hover:bg-[#7B3FF2] disabled:opacity-50 text-white rounded-[8px] py-[10px] px-[16px] text-[14px] font-semibold transition-colors"
+          className="flex-1 bg-[#FF5B1F] hover:bg-[#E84B14] disabled:opacity-50 text-white rounded-full py-[11px] px-[18px] text-[14px] font-[600] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] transition-all cursor-pointer"
         >
           {submitting ? 'Connecting...' : 'Connect'}
         </button>
@@ -152,7 +152,7 @@ export const OAuthSelfHosted: FC<{
           type="button"
           onClick={onBack}
           disabled={submitting}
-          className="flex-1 bg-[#2A2929] hover:bg-[#3A3939] disabled:opacity-50 text-white rounded-[8px] py-[10px] px-[16px] text-[14px] font-semibold transition-colors"
+          className="flex-1 bg-newBgColorInner border border-newBorder hover:bg-boxHover disabled:opacity-50 text-btnText rounded-full py-[11px] px-[18px] text-[14px] font-[600] transition-colors cursor-pointer"
         >
           Back
         </button>

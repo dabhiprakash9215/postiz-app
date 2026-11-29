@@ -6,7 +6,10 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
+export const LogoutComponent: FC<{
+  isIcon?: boolean;
+  variant?: 'default' | 'sidebar';
+}> = ({ isIcon, variant = 'default' }) => {
   const fetch = useFetch();
   const { isGeneral, isSecured } = useVariables();
   const t = useT();
@@ -31,6 +34,36 @@ export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
       window.location.href = '/';
     }
   }, []);
+
+  if (variant === 'sidebar') {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          logout();
+        }}
+        className="w-full h-[36px] px-[12px] rounded-[10px] bg-newBgColorInner border border-newBorder hover:border-[#FF5B1F]/40 hover:text-[#FF5B1F] hover:bg-boxFocused/40 text-[13px] font-[600] text-btnText flex items-center justify-center gap-[8px] transition-all duration-150 cursor-pointer shadow-[0_1px_2px_rgba(20,20,23,0.03)]"
+      >
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+        <span>{t('sign_out', 'Sign out')}</span>
+      </button>
+    );
+  }
+
   return (
     <>
       <div className="cursor-pointer" onClick={logout}>

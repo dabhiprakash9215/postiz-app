@@ -117,24 +117,24 @@ const ThirdPartyMediaLibraryBrowser: FC<{
                   >
                     <div
                       className={clsx(
-                        'w-full h-full border-[4px] rounded-[6px]',
+                        'w-full h-full border-[3px] rounded-[10px] transition-all',
                         isSelected
-                          ? 'border-[#612BD3]'
-                          : 'border-transparent'
+                          ? 'border-[#FF5B1F]'
+                          : 'border-transparent hover:border-[#FF5B1F]/30'
                       )}
                     >
                       {item.type === 'video' ? (
                         <VideoFrame url={item.thumbnail || item.url} />
                       ) : (
                         <img
-                          className="w-full h-full object-cover rounded-[4px]"
+                          className="w-full h-full object-cover rounded-[6px]"
                           src={item.thumbnail || item.url}
                           alt={item.name || ''}
                         />
                       )}
                     </div>
                     {isSelected && (
-                      <div className="text-white flex z-[10] justify-center items-center text-[14px] font-[500] w-[24px] h-[24px] rounded-full bg-[#612BD3] absolute -bottom-[2px] -end-[2px]">
+                      <div className="text-white flex z-[10] justify-center items-center text-[13px] font-[700] w-[24px] h-[24px] rounded-full bg-[#FF5B1F] shadow-sm absolute -bottom-[2px] -end-[2px]">
                         {selected.findIndex((s) => s.id === item.id) + 1}
                       </div>
                     )}
@@ -167,7 +167,7 @@ const ThirdPartyMediaLibraryBrowser: FC<{
         <button
           onClick={importSelected}
           disabled={!selected.length || importing}
-          className="cursor-pointer text-white disabled:opacity-80 disabled:cursor-not-allowed h-[52px] px-[20px] items-center justify-center bg-[#612BD3] flex rounded-[10px] gap-[8px]"
+          className="cursor-pointer text-white disabled:opacity-70 disabled:cursor-not-allowed h-[48px] px-[24px] font-[600] items-center justify-center bg-[#FF5B1F] hover:bg-[#E84B14] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] flex rounded-full gap-[8px] transition-all"
         >
           {importing && (
             <div className="animate-spin h-[16px] w-[16px] border-2 border-white border-t-transparent rounded-full" />

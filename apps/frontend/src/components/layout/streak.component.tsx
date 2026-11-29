@@ -32,13 +32,13 @@ export const StreakComponent: FC = () => {
 
   return (
     <div
-      className="flex items-center gap-[6px] text-orange-500 hover:text-orange-400 cursor-default"
+      className="h-[38px] px-[12px] rounded-full bg-boxFocused border border-[#FF5B1F]/20 flex items-center gap-[6px] text-[#FF5B1F] cursor-default shadow-[0_1px_2px_rgba(255,91,31,0.08)]"
       data-tooltip-id="tooltip"
       data-tooltip-content={tooltipContent}
     >
       <svg
-        width="24"
-        height="24"
+        width="16"
+        height="18"
         viewBox="0 0 22 27"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"

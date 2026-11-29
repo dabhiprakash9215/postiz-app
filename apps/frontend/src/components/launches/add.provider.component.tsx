@@ -47,7 +47,7 @@ export const AddProviderButton: FC<{
   return (
     <div className="flex group-[.sidebar]:block gap-[8px]">
       <button
-        className="flex-1 group-[.sidebar]:w-[100%] group-[.sidebar]:flex-none text-btnText bg-btnSimple h-[44px] pt-[12px] pb-[14px] ps-[16px] pe-[20px] justify-center items-center flex rounded-[8px] gap-[8px]"
+        className="flex-1 group-[.sidebar]:w-[100%] group-[.sidebar]:flex-none text-btnText bg-newBgColor border border-newBorder hover:border-[#FF5B1F]/40 hover:bg-boxHover h-[42px] px-[14px] justify-center items-center flex rounded-[12px] font-[600] gap-[8px] transition-all cursor-pointer"
         onClick={add}
       >
         <div>
@@ -78,7 +78,7 @@ export const AddProviderButton: FC<{
           'invite_link',
           'Send Invite Link to a customer to add channel'
         )}
-        className="group-[.sidebar]:hidden min-h-[44px] min-w-[44px] bg-btnSimple justify-center items-center flex rounded-[8px] cursor-pointer"
+        className="group-[.sidebar]:hidden min-h-[42px] min-w-[42px] bg-newBgColor border border-newBorder hover:border-[#FF5B1F]/40 hover:bg-boxHover text-btnText justify-center items-center flex rounded-[12px] cursor-pointer transition-all"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -747,8 +747,8 @@ export const AddProviderComponent: FC<{
                 className={clsx(
                   isMobile
                     ? 'flex-row h-[72px] p-[16px]'
-                    : 'flex-col p-[10px] h-[100px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
-                  'w-full text-[14px] rounded-[8px] bg-newTableHeader text-textColor relative items-center flex gap-[10px] cursor-pointer'
+                    : 'flex-col p-[12px] h-[106px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
+                  'w-full text-[13px] font-[600] rounded-[14px] bg-newBgColorInner border border-newBorder hover:border-[#FF5B1F]/45 hover:bg-boxHover text-textColor relative items-center flex gap-[10px] cursor-pointer shadow-[0_1px_3px_rgba(20,20,23,0.03)] transition-all duration-150'
                 )}
               >
                 <div>

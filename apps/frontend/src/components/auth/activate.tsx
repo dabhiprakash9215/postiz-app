@@ -69,11 +69,11 @@ export function Activate() {
   return (
     <div className="flex flex-col flex-1">
       <div>
-        <h1 className="text-3xl font-bold text-start mb-4 cursor-pointer">
+        <h1 className="text-[28px] font-[700] tracking-[-0.02em] text-btnText text-start mb-3">
           {t('activate_your_account', 'Activate your account')}
         </h1>
       </div>
-      <div className="text-textColor">
+      <div className="text-textItemBlur text-[14px] leading-[1.6]">
         {t('thank_you_for_registering', 'Thank you for registering!')}
         <br />
         {t(
@@ -82,26 +82,26 @@ export function Activate() {
         )}
       </div>
 
-      <div className="mt-8 border-t border-fifth pt-6">
-        <h2 className="text-lg font-semibold mb-4">
+      <div className="mt-7 border-t border-newBorder pt-6">
+        <h2 className="text-[16px] font-[600] text-btnText mb-4">
           {t('didnt_receive_email', "Didn't receive the email?")}
         </h2>
         {status === 'sent' ? (
           <div className="flex flex-col gap-4">
-            <div className="text-green-400">
+            <div className="text-emerald-600 dark:text-emerald-400 text-[14px] bg-emerald-500/10 border border-emerald-500/20 rounded-[12px] p-3">
               {t(
                 'activation_email_sent',
                 'Activation email has been sent! Please check your inbox.'
               )}
             </div>
             {cooldown > 0 ? (
-              <p className="text-sm text-textColor">
+              <p className="text-sm text-textItemBlur">
                 {t('resend_available_in', 'You can resend in')} {cooldown}s
               </p>
             ) : (
               <Button
                 onClick={resetToForm}
-                className="rounded-[10px] !h-[52px]"
+                className="!rounded-full !h-[48px]"
               >
                 {t('send_again', 'Send Again')}
               </Button>
@@ -109,14 +109,14 @@ export function Activate() {
           </div>
         ) : status === 'already_activated' ? (
           <div className="flex flex-col gap-4">
-            <div className="text-green-400">
+            <div className="text-emerald-600 dark:text-emerald-400 text-[14px] bg-emerald-500/10 border border-emerald-500/20 rounded-[12px] p-3">
               {t(
                 'account_already_activated',
                 'Great news! Your account is already activated.'
               )}
             </div>
             <Link href="/auth/login">
-              <Button className="rounded-[10px] !h-[52px] w-full">
+              <Button className="!rounded-full !h-[48px] w-full">
                 {t('go_to_login', 'Go to Login')}
               </Button>
             </Link>
@@ -133,7 +133,7 @@ export function Activate() {
               />
               <Button
                 type="submit"
-                className="rounded-[10px] !h-[52px]"
+                className="!rounded-full !h-[48px]"
                 loading={loading}
                 disabled={cooldown > 0}
               >
@@ -145,9 +145,12 @@ export function Activate() {
           </FormProvider>
         )}
         {status !== 'already_activated' && (
-          <p className="mt-4 text-sm text-textColor">
+          <p className="mt-4 text-[13px] text-textItemBlur">
             {t('already_activated', 'Already activated?')}&nbsp;
-            <Link href="/auth/login" className="underline cursor-pointer">
+            <Link
+              href="/auth/login"
+              className="text-[#FF5B1F] hover:text-[#E84B14] font-[600] hover:underline cursor-pointer"
+            >
               {t('sign_in', 'Sign In')}
             </Link>
           </p>

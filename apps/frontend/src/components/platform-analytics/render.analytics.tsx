@@ -63,23 +63,24 @@ const AnalyticsCard: FC<{
       <div
         className={`
           flex flex-col h-full
-          bg-newTableHeader
-          border border-newTableBorder
-          rounded-[12px]
+          bg-newBgColorInner
+          border border-newBorder
+          rounded-[18px]
+          shadow-card
           overflow-hidden
           transition-all duration-200
-          hover:border-[#612bd3]/50
+          hover:border-[#FF5B1F]/45
         `}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-[16px] pt-[14px] pb-[8px]">
+        <div className="flex items-center justify-between px-[18px] pt-[16px] pb-[8px]">
           <div className="flex items-center gap-[10px]">
             <div
               className={`
                 w-[8px] h-[8px] rounded-full
-                ${color === 'purple' ? 'bg-[#612bd3]' : ''}
-                ${color === 'green' ? 'bg-[#32d583]' : ''}
-                ${color === 'blue' ? 'bg-[#1d9bf0]' : ''}
+                ${color === 'purple' ? 'bg-[#FF5B1F]' : ''}
+                ${color === 'green' ? 'bg-[#10B981]' : ''}
+                ${color === 'blue' ? 'bg-[#F59E0B]' : ''}
               `}
             />
             <span className="text-[15px] font-medium text-newTableText">
@@ -125,8 +126,8 @@ const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
   const t = useT();
 
   return (
-    <div className="col-span-full flex flex-col items-center justify-center py-[48px] px-[24px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
-      <div className="w-[48px] h-[48px] mb-[16px] rounded-full bg-[#612bd3]/10 flex items-center justify-center">
+    <div className="col-span-full flex flex-col items-center justify-center py-[48px] px-[24px] bg-newBgColorInner border border-newBorder rounded-[18px] shadow-card">
+      <div className="w-[48px] h-[48px] mb-[16px] rounded-full bg-boxFocused flex items-center justify-center">
         <svg
           width="24"
           height="24"
@@ -134,7 +135,7 @@ const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
-          className="text-[#612bd3]"
+          className="text-[#FF5B1F]"
         >
           <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           <path d="M12 8v4l2 2" />
@@ -148,7 +149,7 @@ const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
       </p>
       <button
         onClick={onRefresh}
-        className="inline-flex items-center gap-[6px] px-[16px] py-[8px] text-[14px] font-medium text-white bg-[#612bd3] hover:bg-[#5023b8] rounded-[8px] transition-colors"
+        className="inline-flex items-center gap-[6px] px-[18px] py-[9px] text-[14px] font-[600] text-white bg-[#FF5B1F] hover:bg-[#E84B14] rounded-full shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] transition-all cursor-pointer"
       >
         <svg
           width="16"

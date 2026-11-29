@@ -77,7 +77,7 @@ export const NewPost = () => {
   return (
     <button
       onClick={createAPost}
-      className="text-white flex-1 pt-[12px] pb-[14px] ps-[16px] pe-[20px] group-[.sidebar]:p-0 min-h-[44px] max-h-[44px] rounded-md bg-btnPrimary flex justify-center items-center gap-[5px] outline-none"
+      className="text-white flex-1 px-[18px] py-[10px] group-[.sidebar]:p-0 min-h-[42px] max-h-[42px] rounded-full group-[.sidebar]:rounded-[12px] bg-[#FF5B1F] hover:bg-[#E84B14] font-[600] flex justify-center items-center gap-[6px] outline-none shadow-[0_6px_18px_-4px_rgba(255,91,31,0.45)] transition-all cursor-pointer active:scale-[0.98]"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

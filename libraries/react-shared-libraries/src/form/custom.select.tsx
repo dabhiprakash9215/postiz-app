@@ -82,7 +82,7 @@ export const CustomSelect: FC<{
   return (
     <div className={clsx('flex flex-col gap-[6px] relative', className)}>
       {!!label && (
-        <div className={`text-[14px]`}>
+        <div className="text-[13px] font-[600] text-textColor/90">
           <TranslatedLabel
             label={label}
             translationKey={translationKey}
@@ -92,7 +92,8 @@ export const CustomSelect: FC<{
       )}
       <div
         className={clsx(
-          'bg-input h-[44px] border-fifth border rounded-[4px] text-inputText placeholder-inputText items-center justify-center flex'
+          'bg-newBgColorInner h-[44px] border-newTableBorder border rounded-[10px] text-textColor placeholder:text-textItemBlur/70 items-center justify-center flex cursor-pointer transition-all duration-150 hover:border-[#FF5B1F]/60 shadow-[0_1px_2px_rgba(20,20,23,0.03)]',
+          isOpen && 'border-[#FF5B1F] ring-2 ring-[#FF5B1F]/15'
         )}
         onClick={changeOpen}
       >
@@ -141,28 +142,28 @@ export const CustomSelect: FC<{
       {isOpen && (
         <div
           className={clsx(
-            label && !removeError && '-mt-[23px]',
-            'z-[100] absolute w-full top-[100%] start-0 flex items-center rounded-bl-[4px] rounded-br-[4px] flex-col bg-fifth gap-[1px] border-l border-r border-b border-fifth overflow-hidden'
+            label && !removeError && '-mt-[18px]',
+            'z-[100] absolute w-full top-[100%] start-0 flex flex-col rounded-[12px] bg-newBgColorInner border border-newBorder shadow-menu p-[4px] gap-[2px] overflow-hidden'
           )}
         >
           {options.map((option) => (
             <div
               key={option.value}
               onClick={setOption(option)}
-              className="px-[16px] py-[8px] bg-input w-full flex gap-[8px] hover:bg-customColor3 select-none cursor-pointer"
+              className="px-[12px] py-[8px] rounded-[8px] w-full flex items-center gap-[8px] hover:bg-boxFocused hover:text-textItemFocused select-none cursor-pointer transition-colors"
             >
               {!!option.icon && (
                 <div className="flex justify-center items-center">
                   {option.icon}
                 </div>
               )}
-              <div className="flex-1 text-[14px]">{option.label}</div>
+              <div className="flex-1 text-[14px] font-[500]">{option.label}</div>
             </div>
           ))}
         </div>
       )}
       {!removeError && (
-        <div className="text-red-400 text-[12px]">
+        <div className="text-red-500 text-[12px] min-h-[16px]">
           {(err as any) || <>&nbsp;</>}
         </div>
       )}

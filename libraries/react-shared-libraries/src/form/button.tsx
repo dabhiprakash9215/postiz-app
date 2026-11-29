@@ -47,9 +47,11 @@ export const Button: FC<
       ref={ref}
       className={clsx(
         (props.disabled || loading) && 'opacity-50 pointer-events-none',
-        `${
-          secondary ? 'bg-third' : 'bg-forth text-white'
-        } px-[24px] h-[40px] cursor-pointer items-center justify-center flex relative`,
+        !props?.className?.includes('rounded-') && 'rounded-[10px]',
+        secondary
+          ? 'bg-newBgColorInner border border-newBorder text-btnText hover:bg-boxHover shadow-sm'
+          : 'bg-forth hover:bg-[#E84B14] text-white shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)]',
+        'px-[22px] h-[40px] text-[14px] font-[600] cursor-pointer items-center justify-center flex relative transition-all duration-150 active:scale-[0.98]',
         props?.className
       )}
     >
@@ -57,7 +59,7 @@ export const Button: FC<
         <div className="absolute inset-0 flex items-center justify-center">
           <ReactLoading
             type="spin"
-            color="#fff"
+            color={secondary ? '#FF5B1F' : '#fff'}
             width={height! / 2}
             height={height! / 2}
           />

@@ -55,7 +55,7 @@ export const ShowNotification: FC<{
         </div>
       </div>
       {newNotification && (
-        <div className="w-[8px] h-[8px] mt-[6px] rounded-full bg-[#FF3EA2] shrink-0" />
+        <div className="w-[8px] h-[8px] mt-[6px] rounded-full bg-[#FF5B1F] shrink-0" />
       )}
     </div>
   );
@@ -95,11 +95,11 @@ export const NotificationOpenComponent = () => {
       )}
     >
       <div className="flex items-center gap-[8px] h-[56px] px-[16px] border-b border-newTableBorder">
-        <div className="flex-1 text-[16px] font-[600]">
+        <div className="flex-1 text-[16px] font-[700]">
           {t('notifications', 'Notifications')}
         </div>
         {!!newCount && (
-          <div className="h-[20px] min-w-[20px] px-[6px] rounded-full bg-[#FF3EA2] text-white text-[12px] font-[600] flex items-center justify-center">
+          <div className="h-[20px] min-w-[20px] px-[6px] rounded-full bg-[#FF5B1F] text-white text-[12px] font-[700] flex items-center justify-center">
             {newCount}
           </div>
         )}
@@ -113,7 +113,7 @@ export const NotificationOpenComponent = () => {
         )}
         {!isLoading && !notifications.length && (
           <div className="flex flex-col items-center justify-center gap-[12px] py-[40px] px-[16px] text-center">
-            <div className="w-[48px] h-[48px] rounded-full bg-[#612bd3]/10 flex items-center justify-center text-[#612bd3]">
+            <div className="w-[48px] h-[48px] rounded-full bg-boxFocused flex items-center justify-center text-[#FF5B1F]">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="24"
@@ -169,22 +169,26 @@ const NotificationComponent = () => {
   return (
     // on phones the popup spans the top bar instead of hanging off the bell
     <div className="relative mobile:static" ref={ref}>
-      <div className="cursor-pointer select-none" onClick={changeShow}>
+      <button
+        type="button"
+        onClick={changeShow}
+        aria-label="Notifications"
+        className={clsx(
+          'w-[38px] h-[38px] rounded-full bg-newBgColorInner border border-newBorder hover:border-[#FF5B1F]/40 flex items-center justify-center text-textItemBlur hover:text-btnText transition-all shadow-[0_1px_2px_rgba(20,20,23,0.03)] select-none cursor-pointer relative',
+          show && 'border-[#FF5B1F]/50 text-[#FF5B1F]'
+        )}
+      >
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
+          width="18"
+          height="18"
           viewBox="0 0 24 24"
           fill="none"
-          className={clsx(
-            'hover:text-newTextColor',
-            show && 'text-newTextColor'
-          )}
         >
           <path
             d="M14 21H10M18 8C18 6.4087 17.3679 4.88258 16.2427 3.75736C15.1174 2.63214 13.5913 2 12 2C10.4087 2 8.8826 2.63214 7.75738 3.75736C6.63216 4.88258 6.00002 6.4087 6.00002 8C6.00002 11.0902 5.22049 13.206 4.34968 14.6054C3.61515 15.7859 3.24788 16.3761 3.26134 16.5408C3.27626 16.7231 3.31488 16.7926 3.46179 16.9016C3.59448 17 4.19261 17 5.38887 17H18.6112C19.8074 17 20.4056 17 20.5382 16.9016C20.6852 16.7926 20.7238 16.7231 20.7387 16.5408C20.7522 16.3761 20.3849 15.7859 19.6504 14.6054C18.7795 13.206 18 11.0902 18 8Z"
             stroke="currentColor"
-            strokeWidth="1.5"
+            strokeWidth="1.6"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -193,14 +197,14 @@ const NotificationComponent = () => {
               cx="17.0625"
               cy="5"
               r="4"
-              fill="#FF3EA2"
+              fill="#FF5B1F"
               stroke="currentColor"
               strokeWidth="2"
               className="text-newBgColorInner"
             />
           )}
         </svg>
-      </div>
+      </button>
       {show && <NotificationOpenComponent />}
     </div>
   );

@@ -43,17 +43,23 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
   }
   return (
     <>
-      <div className="hover:text-newTextColor">
-        <div className="group text-[12px] relative">
+      <div className="hover:text-btnText">
+        <div className="group text-[13px] relative">
           {asOpenSelect && (
-            <div className="bg-btnPrimary !flex !relative max-w-[500px] mx-auto py-[12px] px-[12px]">Select Organization</div>
+            <div className="bg-btnPrimary text-white rounded-full font-[600] !flex !relative max-w-[500px] mx-auto py-[10px] px-[16px]">
+              Select Organization
+            </div>
           )}
           {!asOpenSelect && (
-            <div className="flex items-center gap-[6px]">
+            <div className="h-[38px] px-[12px] rounded-full bg-newBgColorInner border border-newBorder hover:border-[#FF5B1F]/40 flex items-center gap-[8px] font-[600] text-btnText cursor-pointer shadow-[0_1px_2px_rgba(20,20,23,0.03)] transition-all">
               <svg
-                className={user?.tier.current === 'FREE' ? 'animate-bounce drop-shadow-glow': ''}
-                width="24"
-                height="24"
+                className={
+                  user?.tier.current === 'FREE'
+                    ? 'animate-bounce text-[#FF5B1F]'
+                    : 'text-[#FF5B1F]'
+                }
+                width="18"
+                height="18"
                 viewBox="0 0 26 26"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
@@ -64,15 +70,19 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
                 />
               </svg>
               {!!current?.name && (
-                <div className="max-w-[240px] truncate mobile:hidden">{current?.name}</div>
+                <div className="max-w-[180px] truncate mobile:hidden">
+                  {current?.name}
+                </div>
               )}
             </div>
           )}
           {data?.length > 1 && (
             <div
               className={clsx(
-                'hidden py-[12px] px-[12px] group-hover:flex absolute top-[100%] end-0 w-max max-w-[400px] bg-third border-tableBorder border gap-[12px] cursor-pointer flex-col',
-                asOpenSelect ? '!flex !relative max-w-[500px] mx-auto mb-[10px]' : '',
+                'hidden p-[6px] group-hover:flex absolute top-[100%] end-0 w-max max-w-[360px] bg-newBgColorInner border-newBorder border rounded-[14px] shadow-menu gap-[4px] cursor-pointer flex-col z-[600]',
+                asOpenSelect
+                  ? '!flex !relative max-w-[500px] mx-auto mb-[10px]'
+                  : ''
               )}
             >
               {withoutCurrent?.map(
@@ -84,11 +94,11 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
                   <div
                     key={org?.id}
                     onClick={changeOrg(org)}
-                    className="whitespace-nowrap truncate"
+                    className="whitespace-nowrap truncate px-[12px] py-[8px] rounded-[10px] hover:bg-boxFocused hover:text-[#FF5B1F] font-[500] transition-colors"
                   >
                     {org?.name}
                     {!!org?.users?.[0]?.role && (
-                      <span className="text-customColor18">
+                      <span className="text-textItemBlur text-[12px]">
                         {' '}
                         (
                         {org?.users?.[0]?.role === 'SUPERADMIN'
@@ -106,7 +116,6 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
           )}
         </div>
       </div>
-      {!asOpenSelect && <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />}
     </>
   );
 };

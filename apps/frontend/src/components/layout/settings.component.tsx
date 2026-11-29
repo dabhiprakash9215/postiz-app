@@ -125,39 +125,33 @@ export const SettingsPopup: FC<{
   }, []);
 
   return (
-    <>
-      <div className="bg-newBgColorInner p-[20px] mobile:p-[12px] flex flex-col transition-all w-[260px] mobile:w-full">
-        <div className="flex flex-1 flex-col gap-[15px] mobile:flex-row mobile:gap-[8px] mobile:overflow-x-auto mobile:pb-[6px] scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+    <div className="flex flex-1 min-w-0 gap-[16px] mobile:flex-col">
+      <div className="bg-newBgColorInner border border-newBorder rounded-[18px] shadow-card p-[16px] mobile:p-[12px] flex flex-col transition-all w-[268px] mobile:w-full shrink-0">
+        <div className="flex flex-1 flex-col gap-[4px] mobile:flex-row mobile:gap-[8px] mobile:overflow-x-auto mobile:pb-[6px] scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
           {list.map(({ tab: tabKey, label }) => (
             <div
               key={tabKey}
               className={clsx(
-                'cursor-pointer flex items-center gap-[12px] group/profile hover:bg-boxHover rounded-e-[8px] mobile:shrink-0 mobile:whitespace-nowrap mobile:rounded-[8px] mobile:px-[12px] mobile:py-[8px]',
-                tabKey === tab && 'bg-boxHover'
+                'cursor-pointer flex items-center gap-[10px] h-[40px] px-[14px] rounded-[12px] text-[13.5px] font-[600] transition-all mobile:shrink-0 mobile:whitespace-nowrap',
+                tabKey === tab
+                  ? 'bg-boxFocused text-[#FF5B1F] shadow-[inset_0_0_0_1px_rgba(255,91,31,0.12)]'
+                  : 'text-textItemBlur hover:text-btnText hover:bg-boxHover'
               )}
               onClick={() => setTab(tabKey)}
             >
-              <div
-                className={clsx(
-                  'h-full w-[4px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity mobile:hidden',
-                  tabKey === tab && 'opacity-100'
-                )}
-              >
-                <SVGLine />
-              </div>
               {label}
             </div>
           ))}
         </div>
         <div>
           {showLogout && (
-            <div className="mt-4 mobile:mt-[8px]">
+            <div className="mt-4 pt-3 border-t border-newBorder mobile:mt-[8px]">
               <LogoutComponent />
             </div>
           )}
         </div>
       </div>
-      <div className="bg-newBgColorInner flex-1 min-w-0 flex-col flex p-[20px] mobile:p-[12px] gap-[12px]">
+      <div className="bg-newBgColorInner border border-newBorder rounded-[18px] shadow-card flex-1 min-w-0 flex-col flex p-[24px] mobile:p-[14px] gap-[14px]">
         <FormProvider {...form}>
           <form onSubmit={form.handleSubmit(submit)}>
             {!!getRef && (
@@ -244,7 +238,7 @@ export const SettingsPopup: FC<{
           </form>
         </FormProvider>
       </div>
-    </>
+    </div>
   );
 };
 export const SettingsComponent = () => {

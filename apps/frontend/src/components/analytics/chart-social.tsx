@@ -21,7 +21,7 @@ export const ChartSocial: FC<{
   color?: 'purple' | 'green' | 'blue';
 }> = (props) => {
   const { data, color = 'purple' } = props;
-  const [mode] = useCookie('mode', 'dark');
+  const [mode] = useCookie('mode', 'light');
 
   const list = useMemo(() => {
     const merged = data.length < 7 ? data : mergeDataPoints(data, 7);
@@ -40,19 +40,19 @@ export const ChartSocial: FC<{
 
   const colorSchemes = {
     purple: {
-      start: 'rgba(97, 43, 211, 0.8)',
-      end: 'rgba(97, 43, 211, 0.1)',
-      border: 'rgb(97, 43, 211)',
+      start: 'rgba(255, 91, 31, 0.36)',
+      end: 'rgba(255, 91, 31, 0.02)',
+      border: 'rgb(255, 91, 31)',
     },
     green: {
-      start: 'rgba(50, 213, 131, 0.8)',
-      end: 'rgba(50, 213, 131, 0.1)',
-      border: 'rgb(50, 213, 131)',
+      start: 'rgba(16, 185, 129, 0.32)',
+      end: 'rgba(16, 185, 129, 0.02)',
+      border: 'rgb(16, 185, 129)',
     },
     blue: {
-      start: 'rgba(29, 155, 240, 0.8)',
-      end: 'rgba(29, 155, 240, 0.1)',
-      border: 'rgb(29, 155, 240)',
+      start: 'rgba(245, 158, 11, 0.32)',
+      end: 'rgba(245, 158, 11, 0.02)',
+      border: 'rgb(245, 158, 11)',
     },
   };
 
@@ -104,13 +104,13 @@ export const ChartSocial: FC<{
           },
           tooltip: {
             enabled: true,
-            backgroundColor: mode === 'dark' ? '#1e1d1d' : '#fff',
-            titleColor: mode === 'dark' ? '#fff' : '#000',
-            bodyColor: mode === 'dark' ? '#9c9c9c' : '#777',
-            borderColor: mode === 'dark' ? '#2b2b2b' : '#e7e9eb',
+            backgroundColor: mode === 'dark' ? '#191716' : '#ffffff',
+            titleColor: mode === 'dark' ? '#f8f5f2' : '#141417',
+            bodyColor: mode === 'dark' ? '#a19993' : '#6b6560',
+            borderColor: mode === 'dark' ? '#2a2522' : '#ede6e0',
             borderWidth: 1,
             padding: 10,
-            cornerRadius: 8,
+            cornerRadius: 10,
             displayColors: false,
             titleFont: {
               size: 12,

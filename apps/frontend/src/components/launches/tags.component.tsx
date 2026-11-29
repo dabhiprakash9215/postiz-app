@@ -257,7 +257,7 @@ export const TagsComponentInner: FC<{
         ))}
         <div
           onClick={addTag}
-          className="cursor-pointer gap-[8px] flex w-full h-[44px] rounded-[8px] px-[16px] justify-center items-center bg-[#D82D7E] text-white select-none"
+          className="cursor-pointer gap-[8px] flex w-full h-[44px] rounded-[10px] px-[16px] justify-center items-center bg-[#FF5B1F] hover:bg-[#E84B14] text-white select-none transition-colors shadow-[0_4px_12px_-3px_rgba(255,91,31,0.38)]"
         >
           <PlusIcon size={20} />
           <div className="text-[15px] font-[600]">
@@ -272,8 +272,8 @@ export const TagsComponentInner: FC<{
     <div
       ref={ref}
       className={clsx(
-        'border rounded-[8px] justify-center flex items-center relative h-[44px] text-[15px] font-[600] select-none',
-        isOpen ? 'border-[#612BD3]' : 'border-newTextColor/10'
+        'border rounded-[10px] justify-center flex items-center relative h-[44px] text-[15px] font-[600] select-none transition-colors',
+        isOpen ? 'border-[#FF5B1F] bg-boxFocused/40' : 'border-newBorder hover:border-[#FF5B1F]/40'
       )}
     >
       <div
@@ -342,7 +342,7 @@ export const TagsComponentInner: FC<{
           ))}
           <div
             onClick={addTag}
-            className="cursor-pointer gap-[8px] flex w-full h-[34px] rounded-[8px] mt-[12px] px-[16px] justify-center items-center bg-[#612BD3] text-white"
+            className="cursor-pointer gap-[8px] flex w-full h-[36px] rounded-[10px] mt-[12px] px-[16px] justify-center items-center bg-[#FF5B1F] hover:bg-[#E84B14] text-white transition-colors"
           >
             <div>
               <PlusIcon />
@@ -365,8 +365,8 @@ export const Check: FC<{
     <div
       onClick={() => onChange(!value)}
       className={clsx(
-        'text-[10px] font-[500] text-center flex border border-btnSimple rounded-[6px] min-w-[20px] min-h-[20px] w-[20px] h-[20px] justify-center items-center',
-        value && 'bg-[#612BD3]'
+        'text-[10px] font-[500] text-center flex border border-newTableBorder rounded-[6px] min-w-[20px] min-h-[20px] w-[20px] h-[20px] justify-center items-center transition-colors',
+        value && 'bg-[#FF5B1F] border-[#FF5B1F]'
       )}
     >
       {value ? <CheckmarkIcon className="text-white" /> : ''}

@@ -97,8 +97,10 @@ export const ChangeLanguageComponent = () => {
         {availableLanguages.map((language) => (
           <div
             className={clsx(
-              'flex items-center flex-col bg-newTableHeader hover:bg-newTableBorder p-[20px] cursor-pointer gap-2',
-              language === currentLanguage ? 'border border-textColor' : ''
+              'flex items-center flex-col rounded-[12px] bg-newTableHeader hover:bg-boxFocused p-[16px] cursor-pointer gap-2 transition-colors',
+              language === currentLanguage
+                ? 'border border-[#FF5B1F] bg-boxFocused text-[#FF5B1F]'
+                : 'border border-newBorder'
             )}
             key={language}
             onClick={() => handleLanguageChange(language)}
@@ -133,24 +135,28 @@ export const LanguageComponent = () => {
     });
   };
   return (
-    <div
+    <button
+      type="button"
       onClick={openModal}
-      className="rounded-full overflow-hidden h-[22px] w-[22px] relative cursor-pointer"
+      title={t('change_language', 'Change Language')}
+      className="w-[38px] h-[38px] rounded-full bg-newBgColorInner border border-newBorder hover:border-[#FF5B1F]/40 flex items-center justify-center cursor-pointer shadow-[0_1px_2px_rgba(20,20,23,0.03)] transition-all"
     >
-      <ReactCountryFlag
-        countryCode={getCountryCodeForFlag(currentLanguage)}
-        svg
-        style={{
-          width: '22px',
-          height: '22px',
-          position: 'absolute',
-          left: '50%',
-          top: '50%',
-          transform: 'translate(-50%, -50%)',
-          objectFit: 'cover',
-        }}
-        title={currentLanguage}
-      />
-    </div>
+      <div className="rounded-full overflow-hidden h-[20px] w-[20px] relative">
+        <ReactCountryFlag
+          countryCode={getCountryCodeForFlag(currentLanguage)}
+          svg
+          style={{
+            width: '20px',
+            height: '20px',
+            position: 'absolute',
+            left: '50%',
+            top: '50%',
+            transform: 'translate(-50%, -50%)',
+            objectFit: 'cover',
+          }}
+          title={currentLanguage}
+        />
+      </div>
+    </button>
   );
 };

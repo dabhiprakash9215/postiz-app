@@ -19,20 +19,23 @@ export default async function AuthLayout({
   return (
     <MantineWrapper>
       <Toaster />
-      <div className="bg-[#0E0E0E] flex flex-1 p-[12px] gap-[12px] min-h-screen w-screen text-white">
-        {/*<style>{`html, body {overflow-x: hidden;}`}</style>*/}
+      <div className="bg-newBgColor flex flex-1 p-[16px] lg:p-[24px] gap-[24px] min-h-screen w-full text-btnText">
         <ReturnUrlComponent />
         <AttributionComponent />
-        <div className="flex flex-col py-[40px] px-[20px] flex-1 lg:w-[600px] lg:flex-none rounded-[12px] text-white p-[12px] bg-[#1A1919]">
-          <div className="w-full max-w-[440px] mx-auto justify-center gap-[20px] h-full flex flex-col text-white">
+        <div className="flex flex-col py-[36px] px-[24px] lg:px-[44px] flex-1 lg:w-[540px] lg:flex-none rounded-[24px] text-btnText bg-newBgColorInner border border-newBorder shadow-card">
+          <div className="w-full max-w-[420px] mx-auto justify-center gap-[24px] h-full flex flex-col">
             <LogoTextComponent />
             <div className="flex">{children}</div>
           </div>
         </div>
-        <div className="text-[36px] flex-1 pt-[88px] hidden lg:flex flex-col items-center">
-          <div className="text-center">
-            Over <span className="text-[42px] text-[#FC69FF]">20,000+</span>{' '}
-            Entrepreneurs use
+        <div className="flex-1 pt-[56px] px-[24px] hidden lg:flex flex-col items-center">
+          <div className="inline-flex items-center gap-[8px] px-[14px] py-[6px] rounded-full bg-boxFocused border border-[#FF5B1F]/20 text-[12px] font-[600] text-[#FF5B1F] mb-[16px]">
+            <span className="w-[6px] h-[6px] rounded-full bg-[#FF5B1F]" />
+            Social Operations Command Center
+          </div>
+          <div className="text-center text-[34px] xl:text-[38px] leading-[1.2] font-[700] tracking-[-0.025em] text-btnText max-w-[660px]">
+            Over <span className="text-[#FF5B1F]">20,000+</span> Entrepreneurs
+            use
             <br />
             Postiz To Grow Their Social Presence
           </div>

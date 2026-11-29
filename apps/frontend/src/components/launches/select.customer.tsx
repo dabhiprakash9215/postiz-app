@@ -91,11 +91,11 @@ export const SelectCustomer: FC<{
               <div
                 className={clsx(
                   'w-[24px] h-[24px] min-w-[24px] rounded-full border-[1.5px] flex justify-center items-center',
-                  selected ? 'border-[#FC69FF]' : 'border-newTextColor/20'
+                  selected ? 'border-[#FF5B1F]' : 'border-newTextColor/20'
                 )}
               >
                 {selected && (
-                  <div className="w-[12px] h-[12px] rounded-full bg-[#FC69FF]" />
+                  <div className="w-[12px] h-[12px] rounded-full bg-[#FF5B1F]" />
                 )}
               </div>
             </div>
@@ -112,8 +112,10 @@ export const SelectCustomer: FC<{
         data-tooltip-content={t('select_customer_tooltip', 'Select Customer')}
         onClick={openClose}
         className={clsx(
-          'relative z-[20] cursor-pointer h-[42px] rounded-[8px] pl-[16px] pr-[12px] gap-[8px] border flex items-center',
-          open ? 'border-[#612BD3]' : 'border-newColColor'
+          'relative z-[20] cursor-pointer h-[42px] rounded-[10px] pl-[16px] pr-[12px] gap-[8px] border flex items-center transition-colors',
+          open
+            ? 'border-[#FF5B1F] text-[#FF5B1F] bg-boxFocused'
+            : 'border-newBorder hover:border-[#FF5B1F]/40'
         )}
       >
         <div>

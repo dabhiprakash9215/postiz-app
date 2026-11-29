@@ -1,3 +1,4 @@
+import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
 import { useMoveToIntegrationListener } from '@gitroom/frontend/components/launches/helpers/use.move.to.integration';
@@ -11,6 +12,43 @@ import {
 import { useCopilotAction, useCopilotReadable } from '@copilotkit/react-core';
 import { useStateCallback } from '@gitroom/react/helpers/use.state.callback';
 import { timer } from '@gitroom/helpers/utils/timer';
+
+function PlatformCopilot({
+  isMain,
+  integrations,
+  handler,
+}: {
+  isMain: boolean;
+  integrations: Integrations[];
+  handler: (args: { integrationsId: string[] }) => Promise<void>;
+}) {
+  useCopilotReadable({
+    description: isMain
+      ? 'All available platforms channels'
+      : 'Possible platforms channels to edit',
+    value: JSON.stringify(integrations),
+  });
+  useCopilotAction(
+    {
+      name: isMain ? `addOrRemovePlatform` : 'setSelectedIntegration',
+      description: isMain
+        ? `Add or remove channels to schedule your post to, pass all the ids as array`
+        : 'Set selected integrations',
+      parameters: [
+        {
+          name: 'integrationsId',
+          type: 'string[]',
+          description: 'List of integrations id to set as selected',
+          required: true,
+        },
+      ],
+      handler,
+    },
+    [isMain, handler]
+  );
+  return null;
+}
+
 export const PickPlatforms: FC<{
   integrations: Integrations[];
   selectedIntegrations: Integrations[];
@@ -138,58 +176,39 @@ export const PickPlatforms: FC<{
     },
     [onChange, props.singleSelect, selectedAccounts, setSelectedAccounts]
   );
-  const handler = async ({ integrationsId }: { integrationsId: string[] }) => {
-    const selected = selectedIntegrations.map((p) => p.id);
-    const notToRemove = selected.filter((p) => integrationsId.includes(p));
-    const toAdd = integrationsId.filter((p) => !selected.includes(p));
-    const newIntegrations = [...notToRemove, ...toAdd]
-      .map((id) => integrations.find((p) => p.id === id)!)
-      .filter((p) => p);
-    setSelectedAccounts(newIntegrations, () => {
-      console.log('changed');
-    });
-    onChange(newIntegrations, () => {
-      console.log('changed');
-    });
-  };
-  useCopilotReadable({
-    description: isMain
-      ? 'All available platforms channels'
-      : 'Possible platforms channels to edit',
-    value: JSON.stringify(integrations),
-  });
-  useCopilotAction(
-    {
-      name: isMain ? `addOrRemovePlatform` : 'setSelectedIntegration',
-      description: isMain
-        ? `Add or remove channels to schedule your post to, pass all the ids as array`
-        : 'Set selected integrations',
-      parameters: [
-        {
-          name: 'integrationsId',
-          type: 'string[]',
-          description: 'List of integrations id to set as selected',
-          required: true,
-        },
-      ],
-      handler,
+  const handler = useCallback(
+    async ({ integrationsId }: { integrationsId: string[] }) => {
+      const selected = selectedIntegrations.map((p) => p.id);
+      const notToRemove = selected.filter((p) => integrationsId.includes(p));
+      const toAdd = integrationsId.filter((p) => !selected.includes(p));
+      const newIntegrations = [...notToRemove, ...toAdd]
+        .map((id) => integrations.find((p) => p.id === id)!)
+        .filter((p) => p);
+      setSelectedAccounts(newIntegrations, () => {
+        console.log('changed');
+      });
+      onChange(newIntegrations, () => {
+        console.log('changed');
+      });
     },
-    [
-      addPlatform,
-      selectedAccounts,
-      integrations,
-      onChange,
-      props.singleSelect,
-      setSelectedAccounts,
-    ]
+    [selectedIntegrations, integrations, setSelectedAccounts, onChange]
   );
+  const { copilotEnabled } = useVariables();
+  const copilot = copilotEnabled ? (
+    <PlatformCopilot
+      isMain={isMain}
+      integrations={integrations}
+      handler={handler}
+    />
+  ) : null;
   if (hide) {
-    return null;
+    return copilot;
   }
   return (
     <div
       className={clsx('flex select-none', props.singleSelect && 'gap-[10px]')}
     >
+      {copilot}
       {props.singleSelect && isLeft && (
         <div className="flex items-center">
           {isLeft && (

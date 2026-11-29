@@ -1,5 +1,6 @@
 'use client';
 
+import { useVariables } from '@gitroom/react/helpers/variable.context';
 import React, {
   FC,
   useCallback,
@@ -143,6 +144,35 @@ const insertImages = (
     ?.run();
 };
 
+function EditorCopilot({
+  content,
+  onChange,
+}: {
+  content: string[];
+  onChange: (content: string[]) => void;
+}) {
+  useCopilotReadable({
+    description: 'Current content of posts',
+    value: content,
+  });
+
+  useCopilotAction({
+    name: 'setPosts',
+    description: 'a thread of posts',
+    parameters: [
+      {
+        name: 'content',
+        type: 'string[]',
+        description: 'a thread of posts',
+      },
+    ],
+    handler: async ({ content }) => {
+      onChange(content);
+    },
+  });
+  return null;
+}
+
 export const EditorWrapper: FC<{
   totalPosts: number;
   value: string;
@@ -270,25 +300,7 @@ export const EditorWrapper: FC<{
     [internal, items]
   );
 
-  useCopilotReadable({
-    description: 'Current content of posts',
-    value: items.map((p) => p.content),
-  });
-
-  useCopilotAction({
-    name: 'setPosts',
-    description: 'a thread of posts',
-    parameters: [
-      {
-        name: 'content',
-        type: 'string[]',
-        description: 'a thread of posts',
-      },
-    ],
-    handler: async ({ content }) => {
-      setValue(content);
-    },
-  });
+  const { copilotEnabled } = useVariables();
 
   const changeValue = useCallback(
     (index: number) => (value: string) => {
@@ -431,7 +443,7 @@ export const EditorWrapper: FC<{
           onClick={goBackToGlobal}
         >
           <div className="flex gap-[6px] items-center mobile:hidden">
-            <div className="w-[8px] h-[8px] rounded-full bg-[#FC69FF]" />
+            <div className="w-[8px] h-[8px] rounded-full bg-[#FF5B1F]" />
             <div className="text-[14px] font-[600]">
               {t('editing_a_specific_network', 'Editing a Specific Network')}
             </div>
@@ -463,6 +475,12 @@ export const EditorWrapper: FC<{
           'bg-newSettings mobile:bg-transparent rounded-[12px]'
       )}
     >
+      {copilotEnabled && (
+        <EditorCopilot
+          content={items.map((p) => p.content)}
+          onChange={setValue}
+        />
+      )}
       {isCreateSet && current !== 'global' && (
         <>
           <div className="text-center absolute w-full h-full left-0 top-0 items-center justify-center flex z-[101] flex-col gap-[16px]">
@@ -504,7 +522,7 @@ export const EditorWrapper: FC<{
               )}
             </div>
             <div>
-              <div className="text-white rounded-[8px] h-[44px] px-[20px] bg-[#D82D7E] cursor-pointer flex justify-center items-center">
+              <div className="text-white font-[600] rounded-full h-[42px] px-[22px] bg-[#FF5B1F] hover:bg-[#E84B14] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] cursor-pointer flex justify-center items-center transition-all">
                 {t('edit_content', 'Edit content')}
               </div>
             </div>

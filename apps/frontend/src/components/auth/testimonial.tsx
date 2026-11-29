@@ -8,23 +8,25 @@ export const Testimonial: FC<{
   content: any;
 }> = ({ content, description, name, picture }) => {
   return (
-    <div className="rounded-[16px] w-full flex flex-col gap-[16px] p-[20px] bg-[#1A1919] border border-[#2b2a2a]">
+    <div className="rounded-[18px] w-full flex flex-col gap-[14px] p-[20px] bg-newBgColorInner border border-newBorder shadow-card text-btnText">
       {/* Header */}
-      <div className="flex gap-[12px] min-w-0">
-        <div className="w-[36px] h-[36px] rounded-full overflow-hidden shrink-0">
-          <SafeImage src={picture} alt={name} width={36} height={36} />
+      <div className="flex items-center gap-[12px] min-w-0">
+        <div className="w-[38px] h-[38px] rounded-full overflow-hidden shrink-0 ring-2 ring-boxFocused">
+          <SafeImage src={picture} alt={name} width={38} height={38} />
         </div>
 
-        <div className="flex flex-col -mt-[4px] min-w-0">
-          <div className="text-[16px] font-[700] truncate">{name}</div>
-          <div className="text-[11px] font-[400] text-[#D1D1D1]">
+        <div className="flex flex-col min-w-0">
+          <div className="text-[15px] font-[700] text-btnText truncate">
+            {name}
+          </div>
+          <div className="text-[12px] font-[500] text-textItemBlur truncate">
             {description}
           </div>
         </div>
       </div>
 
       {/* Content */}
-      <div className="text-[12px] font-[400] text-[#FFF] whitespace-pre-line w-full min-w-0">
+      <div className="text-[13px] leading-[1.6] font-[400] text-btnText/85 whitespace-pre-line w-full min-w-0">
         {typeof content === 'string' ? content.replace(/\\n/g, '\n') : content}
       </div>
     </div>

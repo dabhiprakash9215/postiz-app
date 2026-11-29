@@ -130,7 +130,7 @@ export const TimeTable: FC<{
       {/* Add Time Slot Section */}
       <div className="bg-newBgColorInner rounded-[12px] p-[20px] border border-newTableBorder">
         <div className="text-[15px] font-semibold mb-[16px] flex items-center gap-[8px]">
-          <DelayIcon size={18} className="text-[#612BD3]" />
+          <DelayIcon size={18} className="text-[#FF5B1F]" />
           {t('add_time_slot', 'Add Time Slot')}
         </div>
 
@@ -170,7 +170,7 @@ export const TimeTable: FC<{
           <button
             type="button"
             onClick={addHour}
-            className="h-[42px] px-[16px] bg-[#612BD3] hover:bg-[#7640e0] transition-colors rounded-[8px] flex items-center gap-[6px] text-white text-[14px] font-medium"
+            className="h-[44px] px-[18px] bg-[#FF5B1F] hover:bg-[#E84B14] transition-colors rounded-[10px] flex items-center gap-[6px] text-white text-[14px] font-[600] shadow-[0_4px_12px_-3px_rgba(255,91,31,0.4)] cursor-pointer"
           >
             <PlusIcon size={14} />
             {t('add', 'Add')}
@@ -195,13 +195,13 @@ export const TimeTable: FC<{
                 key={`${timeSlot.value}-${index}`}
                 className={clsx(
                   'group flex items-center justify-between',
-                  'h-[48px] px-[16px] rounded-[8px]',
+                  'h-[48px] px-[16px] rounded-[12px]',
                   'bg-newBgColorInner border border-newTableBorder',
-                  'hover:border-[#612BD3]/40 transition-colors'
+                  'hover:border-[#FF5B1F]/40 transition-colors'
                 )}
               >
                 <div className="flex items-center gap-[12px]">
-                  <div className="w-[8px] h-[8px] rounded-full bg-[#612BD3]" />
+                  <div className="w-[8px] h-[8px] rounded-full bg-[#FF5B1F]" />
                   <span className="text-[15px] font-medium tabular-nums">
                     {timeSlot.formatted}
                   </span>

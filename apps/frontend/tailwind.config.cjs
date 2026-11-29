@@ -113,6 +113,9 @@ module.exports = {
         youtubeButton: 'var(--youtube-button)',
         youtubeBgAction: 'var(--youtube-action-color)',
         youtubeSvg: 'var(--youtube-svg-border)',
+        coral: '#FF5B1F',
+        coralHover: '#E84B14',
+        peach: '#FFF0EA',
       },
       gridTemplateColumns: {
         13: 'repeat(13, minmax(0, 1fr));',
@@ -122,7 +125,14 @@ module.exports = {
         loginBg: 'url(/auth/bg-login.png)',
       },
       fontFamily: {
-        sans: ['Helvetica Neue'],
+        sans: [
+          'Plus Jakarta Sans',
+          'system-ui',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'Segoe UI',
+          'sans-serif',
+        ],
       },
       animation: {
         fade: 'fadeOut 0.5s ease-in-out',
@@ -139,9 +149,10 @@ module.exports = {
       },
       boxShadow: {
         yellow: '0 0 60px 20px #6b6237',
-        yellowToast: '0px 0px 50px rgba(252, 186, 3, 0.3)',
-        greenToast: '0px 0px 50px rgba(60, 124, 90, 0.3)',
+        yellowToast: '0 14px 36px -8px rgba(245, 158, 11, 0.24)',
+        greenToast: '0 14px 36px -8px rgba(16, 185, 129, 0.22)',
         menu: 'var(--menu-shadow)',
+        card: 'var(--card-shadow)',
         previewShadow: 'var(--preview-box-shadow)',
       },
       dropShadow: {

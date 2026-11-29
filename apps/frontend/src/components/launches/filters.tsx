@@ -452,15 +452,15 @@ export const Filters = () => {
         <div
           onClick={() => setFiltersOpen(true)}
           className={clsx(
-            'hidden mobile:flex mobile:order-2 relative w-[42px] h-[42px] rounded-[8px] border justify-center items-center cursor-pointer',
+            'hidden mobile:flex mobile:order-2 relative w-[42px] h-[42px] rounded-[10px] border justify-center items-center cursor-pointer transition-colors',
             calendar.selectedChannels
-              ? 'border-[#612BD3] text-[#612BD3]'
+              ? 'border-[#FF5B1F] text-[#FF5B1F] bg-boxFocused'
               : 'border-newTableBorder'
           )}
         >
           <FilterIcon />
           {calendar.selectedChannels && (
-            <div className="absolute top-[6px] end-[6px] w-[6px] h-[6px] rounded-full bg-[#612BD3]" />
+            <div className="absolute top-[6px] end-[6px] w-[6px] h-[6px] rounded-full bg-[#FF5B1F]" />
           )}
         </div>
       )}

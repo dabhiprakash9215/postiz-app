@@ -97,10 +97,10 @@ ${style}
               key={p}
               onClick={() => setStyle(p)}
               className={clsx(
-                'cursor-pointer rounded-[4px] px-[10px] h-[30px] flex items-center text-[12px] border',
+                'cursor-pointer rounded-[8px] px-[12px] h-[32px] flex items-center text-[12px] font-[500] border transition-colors',
                 style === p
-                  ? 'bg-[#612BD3] border-[#612BD3] text-white'
-                  : 'bg-newColColor border-newBgLineColor'
+                  ? 'bg-[#FF5B1F] border-[#FF5B1F] text-white'
+                  : 'bg-newColColor border-newBgLineColor hover:border-[#FF5B1F]/40'
               )}
             >
               {p}

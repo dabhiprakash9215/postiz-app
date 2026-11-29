@@ -95,11 +95,11 @@ export const RepeatComponent: FC<{
               <div
                 className={clsx(
                   'w-[24px] h-[24px] rounded-full border-[1.5px] flex justify-center items-center',
-                  selected ? 'border-[#FC69FF]' : 'border-newTextColor/20'
+                  selected ? 'border-[#FF5B1F]' : 'border-newTextColor/20'
                 )}
               >
                 {selected && (
-                  <div className="w-[12px] h-[12px] rounded-full bg-[#FC69FF]" />
+                  <div className="w-[12px] h-[12px] rounded-full bg-[#FF5B1F]" />
                 )}
               </div>
             </div>
@@ -113,8 +113,8 @@ export const RepeatComponent: FC<{
     <div
       ref={ref}
       className={clsx(
-        'border rounded-[8px] justify-center flex items-center relative h-[44px] text-[15px] font-[600] select-none',
-        isOpen ? 'border-[#612BD3]' : 'border-newTextColor/10',
+        'border rounded-[10px] justify-center flex items-center relative h-[44px] text-[15px] font-[600] select-none transition-colors',
+        isOpen ? 'border-[#FF5B1F] bg-boxFocused/40' : 'border-newBorder hover:border-[#FF5B1F]/40'
       )}
     >
       <div

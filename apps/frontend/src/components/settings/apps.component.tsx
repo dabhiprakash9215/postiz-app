@@ -23,9 +23,9 @@ export const AppsComponent: FC<{ canManageApps: boolean }> = ({
               key={tab}
               type="button"
               className={clsx(
-                'cursor-pointer px-[20px] h-[44px] text-[15px] font-[600] rounded-[8px] transition-colors',
+                'cursor-pointer px-[20px] h-[42px] text-[14px] font-[600] rounded-full transition-colors',
                 current === tab
-                  ? 'bg-[#612BD3] text-white'
+                  ? 'bg-[#FF5B1F] text-white shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)]'
                   : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
               )}
               onClick={() => setSubTab(tab)}

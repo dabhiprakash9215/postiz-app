@@ -1042,7 +1042,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       onClick={() => setMobileTab(mobileTab === 'preview' ? 'edit' : 'preview')}
       className={clsx(
         'hidden mobile:flex shrink-0 w-[32px] h-[44px] justify-end items-center cursor-pointer',
-        mobileTab === 'preview' ? 'text-[#FC69FF]' : 'text-[#A3A3A3]'
+        mobileTab === 'preview' ? 'text-[#FF5B1F]' : 'text-textItemBlur'
       )}
     >
       <EyeIcon />
@@ -1193,7 +1193,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                     <div
                       onClick={() => setShowSettings(!showSettings)}
                       className={clsx(
-                        'bg-[#612BD3] rounded-[12px] flex items-center gap-[8px] cursor-pointer p-[12px] mobile:hidden',
+                        'bg-[#FF5B1F] hover:bg-[#E84B14] rounded-[12px] flex items-center gap-[8px] cursor-pointer p-[12px] transition-colors mobile:hidden',
                         showSettings ? '!rounded-b-none' : ''
                       )}
                     >
@@ -1308,7 +1308,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             )}
             {addEditSets && (
               <button
-                className="text-white text-[15px] font-[600] min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-[8px] bg-[#612BD3] ps-[20px] pe-[16px]"
+                className="text-white text-[15px] font-[600] min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-full bg-[#FF5B1F] hover:bg-[#E84B14] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] ps-[20px] pe-[16px] transition-all cursor-pointer"
                 disabled={
                   selectedIntegrations.length === 0 || loading || locked
                 }
@@ -1324,7 +1324,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                     selectedIntegrations.length === 0 || loading || locked
                   }
                   onClick={schedule('schedule')}
-                  className="text-white relative min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-[8px] bg-[#612BD3] ps-[20px] pe-[16px]"
+                  className="text-white relative min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-full bg-[#FF5B1F] hover:bg-[#E84B14] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] ps-[20px] pe-[16px] transition-all cursor-pointer"
                 >
                   {loading && (
                     <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
@@ -1366,11 +1366,11 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                       selectedIntegrations.length === 0 || loading || locked
                     }
                     className={clsx(
-                      'rounded-[8px] z-[300] disabled:cursor-not-allowed disabled:opacity-80 absolute bottom-[100%] -left-[12px] p-[12px] w-[206px] bg-newBgColorInner',
+                      'rounded-[14px] border border-newBorder shadow-menu z-[300] disabled:cursor-not-allowed disabled:opacity-80 absolute bottom-[100%] mb-[6px] -left-[12px] p-[8px] w-[206px] bg-newBgColorInner',
                       showPostNow ? 'flex' : 'hidden group-hover:flex'
                     )}
                   >
-                    <div className="text-white rounded-[8px] bg-[#D82D7E] h-[44px] w-full flex justify-center items-center post-now">
+                    <div className="text-white font-[600] rounded-full bg-[#141417] hover:bg-[#27272c] h-[42px] w-full flex justify-center items-center transition-colors">
                       {t('post_now', 'Post Now')}
                     </div>
                   </button>

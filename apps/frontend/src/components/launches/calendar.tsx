@@ -1030,9 +1030,9 @@ export const CalendarColumn: FC<{
           {/* every day number gets the same box so only today's is filled */}
           <div
             className={clsx(
-              'h-[24px] min-w-[24px] px-[5px] mobile:h-[20px] mobile:min-w-[20px] mobile:px-[4px] rounded-[6px] flex items-center justify-center',
+              'h-[24px] min-w-[24px] px-[6px] mobile:h-[20px] mobile:min-w-[20px] mobile:px-[4px] rounded-[7px] flex items-center justify-center',
               getDate.isSame(currentHour, 'day') &&
-                'bg-newTableTextFocused text-black font-[600]'
+                'bg-[#FF5B1F] text-white font-[700] shadow-[0_2px_8px_rgba(255,91,31,0.35)]'
             )}
           >
             {getDate.date()}
@@ -1041,9 +1041,9 @@ export const CalendarColumn: FC<{
       )}
       <div
         className={clsx(
-          'relative flex flex-col flex-1 text-white rounded-[8px] min-h-[70px]',
+          'relative flex flex-col flex-1 text-white rounded-[10px] min-h-[70px] transition-colors',
           display === 'month' && 'mobile:min-h-[44px]',
-          canDrop && 'border border-[#612BD3]'
+          canDrop && 'border-2 border-dashed border-[#FF5B1F] bg-boxFocused/40'
         )}
       >
         <div
@@ -1402,7 +1402,7 @@ const CalendarItem: FC<{
       <div
         onClick={editPost}
         className={clsx(
-          'gap-[5px] w-full flex h-full flex-1 rounded-br-[10px] rounded-bl-[10px] p-[8px] text-[14px] bg-newColColor',
+          'gap-[5px] w-full flex h-full flex-1 rounded-br-[10px] rounded-bl-[10px] p-[8px] text-[14px] bg-newBgColorInner border border-newBorder shadow-[0_2px_8px_-2px_rgba(24,18,14,0.06)] hover:border-[#FF5B1F]/40 transition-colors',
           'relative',
           display === 'month' &&
             'mobile:p-[4px] mobile:rounded-[10px] mobile:justify-center',

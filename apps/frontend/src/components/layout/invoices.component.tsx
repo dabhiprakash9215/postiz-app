@@ -26,20 +26,21 @@ export const InvoicesComponent: FC = () => {
   }
 
   return (
-    <div
-      className="hover:text-newTextColor cursor-pointer"
+    <button
+      type="button"
+      className="w-[38px] h-[38px] rounded-full bg-newBgColorInner border border-newBorder hover:border-[#FF5B1F]/40 flex items-center justify-center text-textItemBlur hover:text-btnText transition-all shadow-[0_1px_2px_rgba(20,20,23,0.03)] cursor-pointer"
       data-tooltip-id="tooltip"
       data-tooltip-content={t('billing_history', 'Billing History')}
       onClick={handleClick}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        width="22"
-        height="22"
+        width="18"
+        height="18"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.5"
+        strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
@@ -48,6 +49,6 @@ export const InvoicesComponent: FC = () => {
         <line x1="8" y1="13" x2="16" y2="13" />
         <line x1="8" y1="17" x2="16" y2="17" />
       </svg>
-    </div>
+    </button>
   );
 };

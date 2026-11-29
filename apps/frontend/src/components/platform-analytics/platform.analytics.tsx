@@ -177,21 +177,21 @@ export const PlatformAnalytics = () => {
     );
   }
   return (
-    <>
+    <div className="flex flex-1 min-w-0 gap-[16px] mobile:flex-col">
       <div
         className={clsx(
-          'bg-newBgColorInner p-[20px] mobile:p-[12px] flex flex-col gap-[15px] transition-all mobile:w-full',
-          collapseMenu === '1' ? 'group sidebar w-[100px]' : 'w-[260px]'
+          'bg-newBgColorInner border border-newBorder rounded-[18px] shadow-card p-[20px] mobile:p-[12px] flex flex-col gap-[15px] transition-all mobile:w-full',
+          collapseMenu === '1' ? 'group sidebar w-[100px]' : 'w-[268px]'
         )}
       >
         <div className="flex gap-[12px] flex-col">
           <div className="flex items-center mobile:hidden">
-            <h2 className="group-[.sidebar]:hidden flex-1 text-[20px] font-[500]">
+            <h2 className="group-[.sidebar]:hidden flex-1 text-[17px] font-[700] tracking-[-0.01em] text-btnText">
               {t('channels')}
             </h2>
             <div
               onClick={() => setCollapseMenu(collapseMenu === '1' ? '0' : '1')}
-              className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto text-btnText bg-btnSimple rounded-[6px] w-[24px] h-[24px] flex items-center justify-center cursor-pointer select-none"
+              className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto text-btnText bg-btnSimple hover:bg-boxFocused hover:text-[#FF5B1F] rounded-[8px] w-[26px] h-[26px] flex items-center justify-center cursor-pointer select-none transition-colors"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -305,7 +305,7 @@ export const PlatformAnalytics = () => {
           </div>
         </div>
       </div>
-      <div className="bg-newBgColorInner flex-1 flex-col flex p-[20px] mobile:p-[12px] gap-[12px]">
+      <div className="bg-newBgColorInner border border-newBorder rounded-[18px] shadow-card flex-1 flex-col flex p-[24px] mobile:p-[14px] gap-[14px]">
         {!!options.length && (
           <div className="flex-1 flex flex-col gap-[14px]">
             <div className="max-w-[200px]">
@@ -331,6 +331,6 @@ export const PlatformAnalytics = () => {
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 };

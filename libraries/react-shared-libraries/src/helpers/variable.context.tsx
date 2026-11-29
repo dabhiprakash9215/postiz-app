@@ -5,6 +5,7 @@ interface VariableContextInterface {
   stripeClient: string;
   billingEnabled: boolean;
   isChatBase: boolean;
+  copilotEnabled?: boolean;
   isGeneral: boolean;
   genericOauth: boolean;
   oauthLogoUrl: string;

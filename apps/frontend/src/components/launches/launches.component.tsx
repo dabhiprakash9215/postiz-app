@@ -7,7 +7,10 @@ import {
 } from '@gitroom/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { capitalize, groupBy, orderBy } from 'lodash';
-import { CalendarWeekProvider } from '@gitroom/frontend/components/launches/calendar.context';
+import {
+  CalendarWeekProvider,
+  useCalendar,
+} from '@gitroom/frontend/components/launches/calendar.context';
 import { Filters } from '@gitroom/frontend/components/launches/filters';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
@@ -39,6 +42,112 @@ import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
 
+const WorkspaceKpiStrip: FC<{
+  totalChannels: number;
+  activeChannels: number;
+}> = ({ totalChannels, activeChannels }) => {
+  const { posts } = useCalendar();
+  const scheduled = useMemo(
+    () => (posts || []).filter((p: any) => p.state === 'QUEUE').length,
+    [posts]
+  );
+  const published = useMemo(
+    () => (posts || []).filter((p: any) => p.state === 'PUBLISHED').length,
+    [posts]
+  );
+  const drafts = useMemo(
+    () =>
+      (posts || []).filter(
+        (p: any) => p.state === 'DRAFT' || p.state === 'ERROR'
+      ).length,
+    [posts]
+  );
+
+  const cards = [
+    {
+      label: 'Connected Channels',
+      sub: 'Across social platforms',
+      value: totalChannels,
+      badge: `${activeChannels} active ↗`,
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      ),
+    },
+    {
+      label: 'Scheduled Queue',
+      sub: 'Upcoming calendar posts',
+      value: scheduled,
+      badge: 'Ready ↗',
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+          <polyline points="16 7 22 7 22 13" />
+        </svg>
+      ),
+    },
+    {
+      label: 'Published Posts',
+      sub: 'Live on your channels',
+      value: published,
+      badge: `${posts?.length || 0} total ↗`,
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+      ),
+    },
+    {
+      label: 'Drafts & Review',
+      sub: 'Pending approval or retry',
+      value: drafts,
+      badge: 'Pipeline ↗',
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+        </svg>
+      ),
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-4 tablet:grid-cols-2 mobile:grid-cols-2 gap-[14px]">
+      {cards.map((card) => (
+        <div
+          key={card.label}
+          className="bg-newBgColorInner border border-newBorder rounded-[18px] px-[18px] py-[16px] shadow-card flex flex-col justify-between transition-all hover:border-[#FF5B1F]/35"
+        >
+          <div className="flex items-center justify-between gap-[8px]">
+            <div className="w-[34px] h-[34px] rounded-[10px] bg-boxFocused text-[#FF5B1F] flex items-center justify-center shrink-0">
+              {card.icon}
+            </div>
+            <span className="px-[10px] py-[3px] rounded-full border border-newBorder bg-newBgColor/60 text-[11px] font-[600] text-textItemBlur whitespace-nowrap">
+              {card.badge}
+            </span>
+          </div>
+          <div className="mt-[12px]">
+            <div className="text-[26px] font-[800] leading-none tracking-[-0.02em] text-btnText tabular-nums">
+              {card.value}
+            </div>
+            <div className="text-[13px] font-[700] text-btnText mt-[6px] truncate">
+              {card.label}
+            </div>
+            <div className="text-[11.5px] font-[400] text-textItemBlur mt-[2px] truncate">
+              {card.sub}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export const SVGLine = () => {
   return (
     <svg
@@ -66,8 +175,8 @@ export const SVGLine = () => {
           y2="-28.6843"
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#662FDA" />
-          <stop offset="1" stopColor="#5720CB" />
+          <stop stopColor="#FF5B1F" />
+          <stop offset="1" stopColor="#E84B14" />
         </linearGradient>
         <radialGradient
           id="paint1_radial_1930_1119"
@@ -77,8 +186,8 @@ export const SVGLine = () => {
           gradientUnits="userSpaceOnUse"
           gradientTransform="translate(1.19333 7.45342) rotate(21.2064) scale(16.1503 188.627)"
         >
-          <stop stopColor="#8C66FF" />
-          <stop offset="1" stopColor="#8C66FF" stopOpacity="0" />
+          <stop stopColor="#FF9268" />
+          <stop offset="1" stopColor="#FF9268" stopOpacity="0" />
         </radialGradient>
       </defs>
     </svg>
@@ -372,7 +481,7 @@ export const MenuComponent: FC<
           }
         : {})}
       className={clsx(
-        'flex gap-[12px] items-center bg-newBgColorInner hover:bg-boxHover group/profile transition-all rounded-e-[8px]',
+        'flex gap-[12px] items-center bg-newBgColorInner hover:bg-boxHover group/profile transition-all rounded-[12px] pe-[6px] border border-transparent hover:border-newBorder',
         integration.refreshNeeded && 'cursor-pointer'
       )}
     >
@@ -652,169 +761,177 @@ export const LaunchesComponent = () => {
       <ChannelsAfterPayment integrations={integrations} />
       <HubspotInstalled />
       <CalendarWeekProvider integrations={sortedIntegrations}>
-        {channelsOpen && (
-          <div
-            className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-60 z-[149]"
-            onClick={() => setChannelsOpen(false)}
+        <div className="flex flex-col flex-1 min-w-0 gap-[16px]">
+          <WorkspaceKpiStrip
+            totalChannels={sortedIntegrations.length}
+            activeChannels={totalNonDisabledChannels}
           />
-        )}
-        <div
-          className={clsx(
-            'flex relative flex-col',
-            collapseMenu === '1' && !channelsOpen
-              ? 'group sidebar w-[100px]'
-              : 'w-[260px]',
-            channelsOpen
-              ? 'mobile:fixed mobile:inset-x-0 mobile:bottom-0 mobile:z-[150] mobile:w-full mobile:max-h-[80vh] mobile:rounded-t-[16px] mobile:overflow-hidden'
-              : 'mobile:hidden'
-          )}
-        >
-          <div
-            className={clsx(
-              'bg-newBgColorInner p-[20px] flex flex-col gap-[15px] transition-all absolute start-0 top-0 w-full h-full mobile:static mobile:h-auto mobile:max-h-[80vh] mobile:pb-[80px] overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor'
-            )}
-          >
-            <div className="flex items-center">
-              <h2 className="group-[.sidebar]:hidden flex-1 text-[20px] font-[500]">
-                {t('channels')}
-              </h2>
+          <div className="flex flex-1 min-w-0 gap-[16px] mobile:flex-col mobile:gap-[12px]">
+            {channelsOpen && (
               <div
+                className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-60 z-[149]"
                 onClick={() => setChannelsOpen(false)}
-                className="hidden mobile:flex text-btnText bg-btnSimple rounded-[6px] w-[28px] h-[28px] items-center justify-center cursor-pointer select-none"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="none"
-                >
-                  <path
-                    d="M1 1L11 11M11 1L1 11"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
+              />
+            )}
+            <div
+              className={clsx(
+                'flex relative flex-col rounded-[18px] bg-newBgColorInner border border-newBorder shadow-card overflow-hidden',
+                collapseMenu === '1' && !channelsOpen
+                  ? 'group sidebar w-[100px]'
+                  : 'w-[268px]',
+                channelsOpen
+                  ? 'mobile:fixed mobile:inset-x-0 mobile:bottom-0 mobile:z-[150] mobile:w-full mobile:max-h-[80vh] mobile:rounded-t-[18px] mobile:rounded-b-none mobile:overflow-hidden'
+                  : 'mobile:hidden'
+              )}
+            >
               <div
-                onClick={() =>
-                  setCollapseMenu(collapseMenu === '1' ? '0' : '1')
-                }
-                className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto mobile:hidden text-btnText bg-btnSimple rounded-[6px] w-[24px] h-[24px] flex items-center justify-center cursor-pointer select-none"
+                className={clsx(
+                  'bg-newBgColorInner p-[20px] flex flex-col gap-[15px] transition-all absolute start-0 top-0 w-full h-full mobile:static mobile:h-auto mobile:max-h-[80vh] mobile:pb-[80px] overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor'
+                )}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="7"
-                  height="13"
-                  viewBox="0 0 7 13"
-                  fill="none"
-                >
-                  <path
-                    d="M6 11.5L1 6.5L6 1.5"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-            </div>
-            <div className="flex flex-col gap-[8px] group-[.sidebar]:mx-auto group-[.sidebar]:w-[44px]">
-              <AddProviderButton update={() => update(true)} />
-              <div className="flex gap-[8px] group-[.sidebar]:flex-col mobile:hidden">
-                {sortedIntegrations?.length > 0 && <NewPost />}
-                {sortedIntegrations?.length > 0 &&
-                  user?.tier?.ai &&
-                  billingEnabled && <GeneratorComponent />}
-              </div>
-            </div>
-            <div className="gap-[32px] flex flex-col select-none flex-1">
-              {sortedIntegrations.length === 0 &&
-                (collapseMenu === '0' || channelsOpen) && (
-                  <div className="flex-1 max-h-[500px] justify-center items-center flex">
-                    <div className="flex flex-col gap-[12px] text-center">
-                      <img
-                        src={
-                          mode === 'dark'
-                            ? '/no-channels.svg'
-                            : '/no-channels-colors.svg'
-                        }
-                        alt="No channels"
-                        className="mx-auto min-w-[100%]"
+                <div className="flex items-center">
+                  <h2 className="group-[.sidebar]:hidden flex-1 text-[17px] font-[700] tracking-[-0.01em] text-btnText">
+                    {t('channels')}
+                  </h2>
+                  <div
+                    onClick={() => setChannelsOpen(false)}
+                    className="hidden mobile:flex text-btnText bg-btnSimple rounded-[8px] w-[28px] h-[28px] items-center justify-center cursor-pointer select-none"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="12"
+                      height="12"
+                      viewBox="0 0 12 12"
+                      fill="none"
+                    >
+                      <path
+                        d="M1 1L11 11M11 1L1 11"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
                       />
-                      <div className="font-[600] text-[20px]">
-                        {t('no_channels', 'No channels yet')}
+                    </svg>
+                  </div>
+                  <div
+                    onClick={() =>
+                      setCollapseMenu(collapseMenu === '1' ? '0' : '1')
+                    }
+                    className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto mobile:hidden text-btnText bg-btnSimple hover:bg-boxFocused hover:text-[#FF5B1F] rounded-[8px] w-[26px] h-[26px] flex items-center justify-center cursor-pointer select-none transition-colors"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="7"
+                      height="13"
+                      viewBox="0 0 7 13"
+                      fill="none"
+                    >
+                      <path
+                        d="M6 11.5L1 6.5L6 1.5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-[8px] group-[.sidebar]:mx-auto group-[.sidebar]:w-[44px]">
+                  <AddProviderButton update={() => update(true)} />
+                  <div className="flex gap-[8px] group-[.sidebar]:flex-col mobile:hidden">
+                    {sortedIntegrations?.length > 0 && <NewPost />}
+                    {sortedIntegrations?.length > 0 &&
+                      user?.tier?.ai &&
+                      billingEnabled && <GeneratorComponent />}
+                  </div>
+                </div>
+                <div className="gap-[32px] flex flex-col select-none flex-1">
+                  {sortedIntegrations.length === 0 &&
+                    (collapseMenu === '0' || channelsOpen) && (
+                      <div className="flex-1 max-h-[500px] justify-center items-center flex">
+                        <div className="flex flex-col gap-[12px] text-center">
+                          <img
+                            src={
+                              mode === 'dark'
+                                ? '/no-channels.svg'
+                                : '/no-channels-colors.svg'
+                            }
+                            alt="No channels"
+                            className="mx-auto min-w-[100%]"
+                          />
+                          <div className="font-[700] text-[18px] text-btnText">
+                            {t('no_channels', 'No channels yet')}
+                          </div>
+                          <div className="text-[13px] text-textItemBlur">
+                            {t('connect_your_accounts')}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-[14px]">
-                        {t('connect_your_accounts')}
-                      </div>
-                    </div>
+                    )}
+                  {menuIntegrations.map((menu) => (
+                    <MenuGroupComponent
+                      collapsed={collapseMenu === '1' && !channelsOpen}
+                      changeItemGroup={changeItemGroup}
+                      key={menu.name}
+                      group={menu}
+                      mutate={mutate}
+                      continueIntegration={continueIntegration}
+                      update={update}
+                      refreshChannel={refreshChannel}
+                      totalNonDisabledChannels={totalNonDisabledChannels}
+                    />
+                  ))}
+                </div>
+                <div className="mt-[5px] text-center flex flex-col mobile:hidden text-[12px] text-textItemBlur">
+                  {billingEnabled && user?.isLifetime && (
+                    <div>{capitalize(user?.tier?.current || '')} tier</div>
+                  )}
+                  <div>
+                    {process.env.NEXT_PUBLIC_VERSION
+                      ? process.env.NEXT_PUBLIC_VERSION
+                      : ''}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="bg-newBgColorInner border border-newBorder rounded-[18px] shadow-card flex-1 min-w-0 flex-col flex p-[20px] mobile:p-[12px] gap-[14px] mobile:min-h-[600px]">
+              <div className="hidden mobile:flex gap-[8px]">
+                <div
+                  onClick={() => setChannelsOpen(true)}
+                  className="cursor-pointer h-[42px] px-[12px] bg-boxFocused border border-[#FF5B1F]/20 text-btnText rounded-full flex items-center gap-[8px] select-none"
+                >
+                  <div className="flex -space-x-[10px] rtl:space-x-reverse">
+                    {sortedIntegrations.slice(0, 3).map((integration: any) => (
+                      <ImageWithFallback
+                        key={integration.id}
+                        fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
+                        src={integration.picture}
+                        className="rounded-full border-2 border-newBgColorInner"
+                        alt={integration.identifier}
+                        width={24}
+                        height={24}
+                      />
+                    ))}
+                  </div>
+                  <div className="text-[13px] font-[600]">
+                    {sortedIntegrations.length || t('channels')}
+                  </div>
+                </div>
+                {sortedIntegrations?.length > 0 ? (
+                  <>
+                    <NewPost />
+                    {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
+                  </>
+                ) : (
+                  <div className="flex-1">
+                    <AddProviderButton update={() => update(true)} />
                   </div>
                 )}
-              {menuIntegrations.map((menu) => (
-                <MenuGroupComponent
-                  collapsed={collapseMenu === '1' && !channelsOpen}
-                  changeItemGroup={changeItemGroup}
-                  key={menu.name}
-                  group={menu}
-                  mutate={mutate}
-                  continueIntegration={continueIntegration}
-                  update={update}
-                  refreshChannel={refreshChannel}
-                  totalNonDisabledChannels={totalNonDisabledChannels}
-                />
-              ))}
-            </div>
-            <div className="mt-[5px] text-center flex flex-col mobile:hidden">
-              {billingEnabled && user?.isLifetime && (
-                <div>{capitalize(user?.tier?.current || '')} tier</div>
-              )}
-              <div>
-                {process.env.NEXT_PUBLIC_VERSION
-                  ? process.env.NEXT_PUBLIC_VERSION
-                  : ''}
+              </div>
+              <Filters />
+              <div className="flex-1 flex">
+                <Calendar />
               </div>
             </div>
-          </div>
-        </div>
-        <div className="bg-newBgColorInner flex-1 min-w-0 flex-col flex p-[20px] mobile:p-[12px] gap-[12px] mobile:min-h-[600px]">
-          <div className="hidden mobile:flex gap-[8px]">
-            <div
-              onClick={() => setChannelsOpen(true)}
-              className="cursor-pointer h-[44px] px-[12px] bg-btnSimple text-btnText rounded-[8px] flex items-center gap-[8px] select-none"
-            >
-              <div className="flex -space-x-[10px] rtl:space-x-reverse">
-                {sortedIntegrations.slice(0, 3).map((integration: any) => (
-                  <ImageWithFallback
-                    key={integration.id}
-                    fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
-                    src={integration.picture}
-                    className="rounded-full border-2 border-btnSimple"
-                    alt={integration.identifier}
-                    width={24}
-                    height={24}
-                  />
-                ))}
-              </div>
-              <div className="text-[14px] font-[500]">
-                {sortedIntegrations.length || t('channels')}
-              </div>
-            </div>
-            {sortedIntegrations?.length > 0 ? (
-              <>
-                <NewPost />
-                {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
-              </>
-            ) : (
-              <div className="flex-1">
-                <AddProviderButton update={() => update(true)} />
-              </div>
-            )}
-          </div>
-          <Filters />
-          <div className="flex-1 flex">
-            <Calendar />
           </div>
         </div>
       </CalendarWeekProvider>
