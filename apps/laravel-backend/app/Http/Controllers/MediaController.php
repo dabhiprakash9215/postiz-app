@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Media;
+use App\Orchestration\Workflows;
+use App\Services\Media\MediaProcessing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
 class MediaController
 {
-    public function upload(Request $request): Response
+    public function upload(Request $request, MediaProcessing $processing): Response
     {
         $data = $request->validate(['file' => ['required', 'file', 'mimetypes:image/jpeg,image/png,video/mp4', 'max:51200']]);
         $file = $data['file'];
@@ -40,6 +44,21 @@ class MediaController
             Storage::disk('local')->delete($path);
 
             throw $exception;
+        }
+
+        // Only with the media service configured: the orchestrator normalizes
+        // the file and the status flips back to ready (or failed) on its own.
+        if ($processing->shouldProcess($media)) {
+            try {
+                DB::transaction(function () use ($media, $organization): void {
+                    $media->update(['status' => 'processing']);
+                    Workflows::emit(Workflows::MEDIA_UPLOADED, ['media_id' => $media->id, 'organization_id' => $organization]);
+                });
+            } catch (\Throwable $exception) {
+                // no event means nothing would ever flip the status
+                Log::warning('Media processing could not be started', ['media_id' => $media->id, 'error' => $exception->getMessage()]);
+                $media->refresh();
+            }
         }
 
         return response()->json($media->forEditor($request), 201);

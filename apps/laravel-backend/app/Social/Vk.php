@@ -7,8 +7,10 @@ use App\Models\Post;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 
-class Vk extends OAuthChannel
+class Vk extends OAuthChannel implements Comments
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const IDENTITY = 'https://id.vk.ru/';
     private const API = 'https://api.vk.ru/method/';
     private const API_VERSION = '5.251';
@@ -69,15 +71,35 @@ class Vk extends OAuthChannel
 
     public function publish(Post $post): array
     {
-        $token = $this->refreshableToken($post, fn (string $credential) => $this->refresh($credential));
+        return $this->send($post, null);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS comments on the root wall post (wall.createComment post_id), not on the previous comment.
+        if ($this->id($rootId) === null) {
+            throw new PublishException('VK did not keep a usable receipt for the wall post to comment on.', retryable: false);
+        }
+
+        return $this->send($post, $rootId);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 2;
+    }
+
+    private function send(Post $post, ?string $wallPost): array
+    {
+        $token = $this->refreshableToken($post, $this->renew(...));
         $owner = $post->connection->account_id;
         $photos = $post->attachments->map(function (Media $photo) use ($owner, $token, $post): string {
             $key = 'postiz:vk:'.$post->id.':'.$post->connection->credential_version.':'.$photo->id;
 
             return Cache::remember($key, now()->addHours(6), fn () => $this->uploadPhoto($owner, $photo, $token));
         })->all();
-        $response = $this->write($post, fn () => $this->method('wall.post', $token, [
-            'owner_id' => $owner,
+        $response = $this->write($post, fn () => $this->method($wallPost === null ? 'wall.post' : 'wall.createComment', $token, [
+            'owner_id' => $owner, ...($wallPost !== null ? ['post_id' => $wallPost] : []),
             ...($post->content !== '' ? ['message' => $post->content] : []),
             ...($photos !== [] ? ['attachments' => implode(',', $photos)] : []),
         ], 12));
@@ -86,17 +108,17 @@ class Vk extends OAuthChannel
             if (in_array($error, [5, 6, 7, 9, 15, 29, 100], true)) {
                 $this->writeClaim($post)->update(['provider_write_started_at' => null]);
             }
-            $this->checkResponse($response, 'publish the wall post');
+            $this->checkResponse($response, $wallPost === null ? 'publish the wall post' : 'publish the comment');
         }
-        $id = $this->id($response->json('response.post_id'));
+        $id = $this->id($response->json($wallPost === null ? 'response.post_id' : 'response.comment_id'));
         if ($id === null) {
             throw new PublishException('VK did not return a usable wall post receipt.', retryable: false);
         }
 
-        return ['id' => $id, 'url' => 'https://vk.com/wall'.$owner.'_'.$id];
+        return ['id' => $id, 'url' => 'https://vk.com/wall'.$owner.'_'.($wallPost === null ? $id : $wallPost.'?reply='.$id)];
     }
 
-    private function refresh(string $credential): array
+    protected function renew(string $credential): array
     {
         $refresh = json_decode($credential, true);
         if (! $this->validDevice($refresh['device_id'] ?? null) || ! is_string($refresh['token'] ?? null) || $refresh['token'] === '') {

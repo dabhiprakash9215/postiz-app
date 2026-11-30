@@ -6,8 +6,10 @@ use App\Models\Post;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 
-class Threads extends OAuthChannel
+class Threads extends OAuthChannel implements Comments
 {
+    protected const RENEWS_WITH = self::RENEW_ACCESS_TOKEN;
+
     private const GRAPH = 'https://graph.threads.net/';
 
     public function name(): string
@@ -61,14 +63,33 @@ class Threads extends OAuthChannel
 
     public function publish(Post $post): array
     {
+        return $this->send($post, null);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS replies to the previous comment, or to the post for the first one.
+        return $this->send($post, $previousId ?? $rootId);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
+    }
+
+    private function send(Post $post, ?string $replyTo): array
+    {
         if ($post->attachments->isNotEmpty()) {
             throw new PublishException('This Threads channel supports text posts.', retryable: false);
+        }
+        if ($replyTo !== null && ! preg_match('/\A[0-9]{1,30}\z/', $replyTo)) {
+            throw new PublishException('The Threads post this comment replies to has no usable ID.', retryable: false);
         }
 
         $token = $this->token($post);
         $response = $this->write($post, fn () => $this->client()->withToken($token)->asForm()->post(self::GRAPH.'v1.0/me/threads', [
             'media_type' => 'TEXT', 'text' => $post->content, 'auto_publish_text' => 'true',
-        ]));
+        ] + ($replyTo !== null ? ['reply_to_id' => $replyTo] : [])));
         $id = $response->json('id');
         if (! is_string($id) || ! preg_match('/\A[0-9]{1,30}\z/', $id)) {
             throw new PublishException('Threads did not return a usable post receipt.', retryable: false);
@@ -87,9 +108,14 @@ class Threads extends OAuthChannel
 
     protected function token(Post $post): string
     {
-        return $this->renewableToken($post, fn (string $token) => $this->session($this->client()->get(self::GRAPH.'refresh_access_token', [
+        return $this->renewableToken($post, $this->renew(...));
+    }
+
+    protected function renew(string $token): array
+    {
+        return $this->session($this->client()->get(self::GRAPH.'refresh_access_token', [
             'grant_type' => 'th_refresh_token', 'access_token' => $token,
-        ])));
+        ]));
     }
 
     private function session(Response $response): array

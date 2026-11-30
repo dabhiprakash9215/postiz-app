@@ -5,7 +5,7 @@ namespace App\Social;
 use App\Models\Post;
 use Illuminate\Http\Client\Response;
 
-class Telegram extends DirectChannel
+class Telegram extends DirectChannel implements Comments
 {
     private const TOKEN = '/\A[0-9]{5,20}:[A-Za-z0-9_-]{20,100}\z/';
 
@@ -51,8 +51,24 @@ class Telegram extends DirectChannel
 
     public function publish(Post $post): array
     {
+        return $this->send($post, null);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS replies to the previous comment, or to the post for the first one.
+        return $this->send($post, (int) ($previousId ?? $rootId));
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 4;
+    }
+
+    private function send(Post $post, ?int $replyTo): array
+    {
         $client = $this->client();
-        $body = ['chat_id' => $post->connection->account_id];
+        $body = ['chat_id' => $post->connection->account_id] + ($replyTo ? ['reply_to_message_id' => $replyTo] : []);
         $method = 'sendMessage';
         $count = $post->attachments->count();
         if ($count === 0) {

@@ -8,10 +8,13 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Validator;
 
-class Whop extends OAuthChannel implements MarkdownPublisher
+class Whop extends OAuthChannel implements Comments, MarkdownPublisher
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const ORIGIN = 'https://api.whop.com/';
     private const API = self::ORIGIN.'api/v1/';
+    private const POST_ID = '/\A[a-zA-Z0-9_-]{1,128}\z/';
 
     public function name(): string
     {
@@ -90,6 +93,23 @@ class Whop extends OAuthChannel implements MarkdownPublisher
 
     public function publish(Post $post): array
     {
+        return $this->send($post, null, null);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS replies to the previous comment, or to the post for the first one,
+        // and links the comment to the root post.
+        return $this->send($post, $previousId ?? $rootId, $rootId);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
+    }
+
+    private function send(Post $post, ?string $parent, ?string $root): array
+    {
         $settings = $post->provider_settings ?? [];
         $error = $this->publishSettingsError($settings);
         if ($error !== null) {
@@ -99,25 +119,30 @@ class Whop extends OAuthChannel implements MarkdownPublisher
         $experience = $settings['experience'];
         foreach ($this->forums($client, $settings['company']) as $forum) {
             if ($forum['id'] === $experience) {
-                return $this->publishForumPost($post, $client, $experience, $settings['title'] ?? null);
+                return $this->publishForumPost($post, $client, $experience, $parent ? null : ($settings['title'] ?? null), $parent, $root);
             }
         }
 
         throw new PublishException('Whop did not list this forum under the selected company. Choose the forum again.', retryable: false);
     }
 
-    private function publishForumPost(Post $post, PendingRequest $client, string $experience, ?string $title): array
+    private function publishForumPost(Post $post, PendingRequest $client, string $experience, ?string $title, ?string $parent = null, ?string $root = null): array
     {
+        foreach (array_filter([$parent, $root]) as $reference) {
+            if (! preg_match(self::POST_ID, $reference)) {
+                throw new PublishException('Whop can only reply to a forum post.', retryable: false);
+            }
+        }
         $response = $this->write($post, fn () => $client->post(self::API.'forum_posts', [
             'experience_id' => $experience, 'content' => $post->content,
-            ...($title !== null ? ['title' => $title] : []),
+            ...($title !== null ? ['title' => $title] : []), ...($parent !== null ? ['parent_id' => $parent] : []),
         ]));
         $id = $response->json('id');
-        if (! is_string($id) || ! preg_match('/\A[a-zA-Z0-9_-]{1,128}\z/', $id)) {
+        if (! is_string($id) || ! preg_match(self::POST_ID, $id)) {
             throw new PublishException('Whop did not return a usable forum post receipt.', retryable: false);
         }
 
-        return ['id' => $id, 'url' => 'https://whop.com/experiences/'.$experience.'/'.$id];
+        return ['id' => $id, 'url' => 'https://whop.com/experiences/'.$experience.'/'.($root ?? $id)];
     }
 
     private function forums(PendingRequest $client, string $company): iterable
@@ -157,11 +182,16 @@ class Whop extends OAuthChannel implements MarkdownPublisher
 
     private function accountClient(SocialConnection $channel): PendingRequest
     {
-        $token = $this->refreshableConnectionToken($channel, fn (string $refresh) => $this->tokenSession($this->exchange([
-            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
-        ])));
+        $token = $this->refreshableConnectionToken($channel, $this->renew(...));
 
         return $this->client()->withToken($token);
+    }
+
+    protected function renew(string $refresh): array
+    {
+        return $this->tokenSession($this->exchange([
+            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
+        ]));
     }
 
     private function exchange(array $params): Response

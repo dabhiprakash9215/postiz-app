@@ -6,7 +6,7 @@ use App\Models\Post;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Validator;
 
-class Farcaster extends DirectChannel implements PublishSettings
+class Farcaster extends DirectChannel implements Comments, PublishSettings
 {
     private const API = 'https://api.neynar.com/v2/farcaster/';
     private const SIGNER_PATTERN = '/\A[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/i';
@@ -74,15 +74,38 @@ class Farcaster extends DirectChannel implements PublishSettings
 
     public function publish(Post $post): array
     {
+        return $this->send($post, null);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS casts a reply to the previous comment, or to the root cast for the first one.
+        $parent = $previousId ?? $rootId;
+        if (! preg_match('/\A0x[a-fA-F0-9]{40}\z/', $parent) || $post->attachments->isNotEmpty()) {
+            throw new PublishException('Farcaster replies are text only and need a published cast.', retryable: false);
+        }
+
+        return $this->send($post, $parent);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
+    }
+
+    private function send(Post $post, ?string $parent): array
+    {
         if (! $this->enabled()) {
             throw new PublishException('Farcaster is unavailable in the server configuration.', retryable: false);
         }
         $signer = $this->token($post);
-        $settings = $post->provider_settings ?? [];
+        // Replies carry only text and their parent, like NestJS comment().
+        $settings = $parent === null ? ($post->provider_settings ?? []) : [];
         $embeds = array_values(array_unique(array_filter([$settings['embed1'] ?? null, $settings['embed2'] ?? null])));
         $payload = [
             'signer_uuid' => $signer, 'text' => $post->content,
             'idem' => substr(hash('sha256', 'farcaster:'.$post->id), 0, 16),
+            ...($parent !== null ? ['parent' => $parent] : []),
             ...(! empty($settings['channel']) ? ['channel_id' => $settings['channel']] : []),
             ...($embeds !== [] ? ['embeds' => array_map(static fn (string $url) => ['url' => $url], $embeds)] : []),
         ];

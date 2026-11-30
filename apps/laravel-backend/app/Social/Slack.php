@@ -7,9 +7,10 @@ use App\Models\Post;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 
-class Slack extends DirectChannel
+class Slack extends DirectChannel implements Comments
 {
     private const API = 'https://slack.com/api/';
+    private const TS = '/\A[0-9]+\.[0-9]+\z/';
 
     public function name(): string
     {
@@ -48,15 +49,7 @@ class Slack extends DirectChannel
         $channel = $post->connection->account_id;
         $token = $this->token($post);
         if ($post->attachments->isEmpty()) {
-            $response = $this->write($post, fn () => $this->api($token)->post(self::API.'chat.postMessage', [
-                'channel' => $channel, 'text' => $post->content, 'mrkdwn' => false, 'unfurl_links' => false, 'unfurl_media' => false,
-            ]));
-            $ts = $this->result($response)['ts'] ?? null;
-            if (! is_string($ts) || ! preg_match('/\A[0-9]+\.[0-9]+\z/', $ts)) {
-                throw new PublishException('Slack did not return a usable message receipt.', retryable: false);
-            }
-
-            return ['id' => $ts, 'url' => 'https://app.slack.com/archives/'.$channel.'/p'.str_replace('.', '', $ts)];
+            return $this->message($post, $token, null);
         }
 
         if ($post->provider_write_started_at !== null) {
@@ -74,6 +67,37 @@ class Slack extends DirectChannel
         $link = $file['permalink'] ?? '';
 
         return ['id' => $file['id'], 'url' => is_string($link) && preg_match('~\Ahttps://(?:[a-z0-9-]+\.)?slack\.com/~', $link) ? $link : null];
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS threads under the previous comment, or the post for the first one.
+        // An image post's receipt is a file id, which Slack cannot thread under.
+        $thread = $previousId ?? $rootId;
+        if (! preg_match(self::TS, $thread)) {
+            throw new PublishException('Slack can only thread comments under a text message.', retryable: false);
+        }
+
+        return $this->message($post, $this->token($post), $thread);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
+    }
+
+    private function message(Post $post, string $token, ?string $thread): array
+    {
+        $channel = $post->connection->account_id;
+        $response = $this->write($post, fn () => $this->api($token)->post(self::API.'chat.postMessage', [
+            'channel' => $channel, 'text' => $post->content, 'mrkdwn' => false, 'unfurl_links' => false, 'unfurl_media' => false,
+        ] + ($thread ? ['thread_ts' => $thread] : [])));
+        $ts = $this->result($response)['ts'] ?? null;
+        if (! is_string($ts) || ! preg_match(self::TS, $ts)) {
+            throw new PublishException('Slack did not return a usable message receipt.', retryable: false);
+        }
+
+        return ['id' => $ts, 'url' => 'https://app.slack.com/archives/'.$channel.'/p'.str_replace('.', '', $ts)];
     }
 
     private function stage(string $token, Media $media): array

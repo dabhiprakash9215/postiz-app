@@ -10,7 +10,47 @@ use Illuminate\Http\Client\Response;
 
 abstract class OAuthChannel extends DirectChannel
 {
+    public const RENEW_REFRESH_TOKEN = 'refresh_token';
+    public const RENEW_ACCESS_TOKEN = 'access_token';
+
+    /**
+     * The stored credential renew() spends: the refresh token, the still
+     * valid long-lived access token, or null when the provider cannot renew.
+     */
+    protected const RENEWS_WITH = null;
+
     abstract public function authorizationUrl(string $state): string;
+
+    /**
+     * A long-lived access token can only be exchanged while it is valid, like
+     * the Temporal refreshCron providers. A refresh token outlives its access
+     * token, so those sessions are renewed when a post needs them.
+     */
+    public function needsProactiveRefresh(): bool
+    {
+        return static::RENEWS_WITH === self::RENEW_ACCESS_TOKEN && $this->enabled();
+    }
+
+    /**
+     * Renews the session now when it expires within the window, under the
+     * same lock and credential version checks as publishing. A
+     * non-retryable PublishException means the stored credential was refused.
+     */
+    public function refreshCredentials(SocialConnection $channel, int $withinSeconds = 3600): bool
+    {
+        if (static::RENEWS_WITH === null) {
+            return false;
+        }
+        $this->renewSession($channel, $this->renew(...), $withinSeconds, static::RENEWS_WITH === self::RENEW_REFRESH_TOKEN);
+
+        return true;
+    }
+
+    /** Exchanges the stored credential named by RENEWS_WITH for a new session. */
+    protected function renew(string $credential): array
+    {
+        throw new PublishException($this->name().' cannot renew its authorization. Reconnect the account.', retryable: false);
+    }
 
     public function fields(): array
     {
@@ -90,9 +130,14 @@ abstract class OAuthChannel extends DirectChannel
             }
             $credential = $useRefreshToken ? $latest->refresh_token : ($latest->access_expires_at?->isFuture() ? $latest->access_token : null);
             if (! $credential) {
-                throw new PublishException($this->name().' authorization expired. Reconnect the account.', retryable: false);
+                throw new PublishException($this->name().' authorization expired. Reconnect the account.', retryable: false, disconnect: true);
             }
-            $session = $renew($credential);
+            try {
+                $session = $renew($credential);
+            } catch (PublishException $refused) {
+                // The provider refused the stored credential: only a reconnect helps.
+                throw $refused->retryable ? $refused : new PublishException($refused->getMessage(), retryable: false, disconnect: true);
+            }
             DB::transaction(function () use ($channel, $session): void {
                 $latest = SocialConnection::query()->lockForUpdate()->findOrFail($channel->id);
                 $this->verifyRenewalVersion($latest, $channel);

@@ -4,6 +4,7 @@ namespace App\Social;
 
 use App\Models\Media;
 use App\Models\Post;
+use App\Models\SocialConnection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -41,6 +42,18 @@ abstract class DirectChannel
     public function attachmentError(int $count): ?string
     {
         return null;
+    }
+
+    /** Whether sessions die unless refreshCredentials() renews them before they expire. */
+    public function needsProactiveRefresh(): bool
+    {
+        return false;
+    }
+
+    /** Renews the channel's session now. False when the provider has nothing to renew. */
+    public function refreshCredentials(SocialConnection $channel, int $withinSeconds = 3600): bool
+    {
+        return false;
     }
 
     protected function client(): PendingRequest
@@ -89,6 +102,10 @@ abstract class DirectChannel
         if ($response->status() === 429) {
             $delay = $response->json('parameters.retry_after') ?? $response->json('retry_after') ?? $response->header('Retry-After');
             throw new PublishException($this->name().' is rate limiting this channel.', retryAfter: is_numeric($delay) ? max(1, min(86400, (int) ceil((float) $delay))) : 60);
+        }
+        if ($response->status() === 401) {
+            // Nothing was published: renewing the token and trying again may succeed.
+            throw new PublishException($this->name().' refused the channel authorization. Reconnect the channel.', retryable: false, refresh: true);
         }
         if ($response->clientError()) {
             throw new PublishException($this->name().' rejected the post. Check channel permissions and content.', retryable: false);

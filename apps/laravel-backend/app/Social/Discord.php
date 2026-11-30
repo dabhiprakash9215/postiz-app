@@ -4,7 +4,7 @@ namespace App\Social;
 
 use App\Models\Post;
 
-class Discord extends DirectChannel
+class Discord extends DirectChannel implements Comments
 {
     private const WEBHOOK = '~\Ahttps://discord\.com/api/(?:v10/)?webhooks/([0-9]{17,20})/([A-Za-z0-9_-]{30,160})\z~';
 
@@ -43,6 +43,23 @@ class Discord extends DirectChannel
     }
 
     public function publish(Post $post): array
+    {
+        return $this->send($post);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS opens a thread on the root message with a bot token. An incoming
+        // webhook cannot create threads, so comments follow in the same channel.
+        return $this->send($post);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 4;
+    }
+
+    private function send(Post $post): array
     {
         $client = $this->client();
         $body = ['content' => $post->content, 'allowed_mentions' => ['parse' => []]];

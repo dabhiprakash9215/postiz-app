@@ -10,11 +10,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
-class Twitch extends OAuthChannel implements PublishSettings
+class Twitch extends OAuthChannel implements Comments, PublishSettings
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const API = 'https://api.twitch.tv/helix/';
     private const IDENTITY = 'https://id.twitch.tv/oauth2/';
     private const SCOPES = ['user:write:chat', 'moderator:manage:announcements'];
+    private const MESSAGE_ID = '/\A[a-zA-Z0-9_-]{1,128}\z/';
 
     public function name(): string
     {
@@ -75,6 +78,25 @@ class Twitch extends OAuthChannel implements PublishSettings
 
     public function publish(Post $post): array
     {
+        return $this->send($post, null);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS replies to the previous comment, or to the post for the first one;
+        // announcements cannot reply and an announcement receipt is not a message id.
+        $replyTo = $previousId ?? $rootId;
+
+        return $this->send($post, preg_match(self::MESSAGE_ID, $replyTo) ? $replyTo : null);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
+    }
+
+    private function send(Post $post, ?string $replyTo): array
+    {
         $token = $this->validatedToken($post->connection);
         if ($token === null) {
             throw new PublishException('Reconnect Twitch and grant chat and announcement permissions.', retryable: false);
@@ -98,7 +120,7 @@ class Twitch extends OAuthChannel implements PublishSettings
 
         $response = $this->write($post, fn () => $client->post(self::API.'chat/messages', [
             'broadcaster_id' => $id, 'sender_id' => $id, 'message' => $post->content,
-        ]));
+        ] + ($replyTo ? ['reply_parent_message_id' => $replyTo] : [])));
         if ($response->json('data.0.is_sent') === false) {
             if ($response->json('data.0.drop_reason.code') === 'automod_held') {
                 throw new PublishException('Twitch AutoMod is holding this message for review. Check the channel before sending it again.', retryable: false);
@@ -107,7 +129,7 @@ class Twitch extends OAuthChannel implements PublishSettings
             throw new PublishException('Twitch dropped the chat message. Check channel chat and moderation settings.', retryable: false);
         }
         $messageId = $response->json('data.0.message_id');
-        if ($response->json('data.0.is_sent') !== true || ! is_string($messageId) || ! preg_match('/\A[a-zA-Z0-9_-]{1,128}\z/', $messageId)) {
+        if ($response->json('data.0.is_sent') !== true || ! is_string($messageId) || ! preg_match(self::MESSAGE_ID, $messageId)) {
             throw new PublishException('Twitch did not confirm delivery of the chat message.', retryable: false);
         }
 
@@ -120,9 +142,7 @@ class Twitch extends OAuthChannel implements PublishSettings
             return null;
         }
         try {
-            $token = $this->refreshableConnectionToken($channel, fn (string $refresh) => $this->tokenSession($this->exchange([
-                'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
-            ])));
+            $token = $this->refreshableConnectionToken($channel, $this->renew(...));
         } catch (PublishException $exception) {
             if ($exception->retryable || ! $this->enabled()) {
                 throw $exception;
@@ -174,6 +194,13 @@ class Twitch extends OAuthChannel implements PublishSettings
     private function helix(string $token): PendingRequest
     {
         return $this->client()->withToken($token)->withHeader('Client-Id', config('postiz.twitch_client_id'));
+    }
+
+    protected function renew(string $refresh): array
+    {
+        return $this->tokenSession($this->exchange([
+            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
+        ]));
     }
 
     private function exchange(array $form): Response

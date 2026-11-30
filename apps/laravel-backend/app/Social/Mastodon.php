@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
-class Mastodon
+class Mastodon implements Comments
 {
     private const SCOPES = 'read:accounts write:statuses write:media';
 
@@ -65,6 +65,22 @@ class Mastodon
 
     public function publish(Post $post): array
     {
+        return $this->send($post, null);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS replies to the previous comment, or to the post for the first one.
+        return $this->send($post, $previousId ?? $rootId);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 4;
+    }
+
+    private function send(Post $post, ?string $replyTo): array
+    {
         $origin = $this->origin();
         $connection = $post->connection;
         if (! $origin || ! $connection->canPublish() || $connection->service_origin !== $origin) {
@@ -118,6 +134,7 @@ class Mastodon
         });
         $response = $client->withHeader('Idempotency-Key', $post->id)->post('/api/v1/statuses', [
             'status' => $post->content, 'media_ids' => $mediaIds, 'visibility' => 'public',
+            ...($replyTo !== null ? ['in_reply_to_id' => $replyTo] : []),
         ]);
         $this->ensureSuccess($response, 'Mastodon could not confirm the post.');
         $id = $response->json('id');

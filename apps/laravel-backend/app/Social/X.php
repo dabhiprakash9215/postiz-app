@@ -6,8 +6,10 @@ use App\Models\Post;
 use Illuminate\Http\Client\Response;
 use Normalizer;
 
-class X extends OAuthChannel
+class X extends OAuthChannel implements Comments
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const API = 'https://api.x.com/2/';
 
     public function name(): string
@@ -61,10 +63,30 @@ class X extends OAuthChannel
 
     public function publish(Post $post): array
     {
-        $token = $this->refreshableToken($post, fn (string $refresh) => $this->tokenSession($this->exchange([
-            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
-        ])));
-        $payload = $post->content === '' ? [] : ['text' => $post->content];
+        return $this->send($post, null);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS replies to the previous comment, or to the post for the first one.
+        $replyTo = $previousId ?? $rootId;
+        if (! $this->validId($replyTo)) {
+            throw new PublishException('X did not keep a usable receipt for the post to reply to.', retryable: false);
+        }
+
+        return $this->send($post, $replyTo);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 4;
+    }
+
+    private function send(Post $post, ?string $replyTo): array
+    {
+        $token = $this->refreshableToken($post, $this->renew(...));
+        $payload = ($post->content === '' ? [] : ['text' => $post->content])
+            + ($replyTo !== null ? ['reply' => ['in_reply_to_tweet_id' => $replyTo]] : []);
         $ids = [];
         foreach ($post->attachments as $image) {
             $bytes = $this->image($image);
@@ -90,6 +112,13 @@ class X extends OAuthChannel
         }
 
         return ['id' => $id, 'url' => 'https://x.com/i/web/status/'.$id];
+    }
+
+    protected function renew(string $refresh): array
+    {
+        return $this->tokenSession($this->exchange([
+            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
+        ]));
     }
 
     private function exchange(array $form): Response

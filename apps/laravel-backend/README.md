@@ -44,6 +44,8 @@ Save a **Draft** to edit later, choose **Post Now** to publish immediately, or c
 
 ### Run the scheduler
 
+For the full background feature set, use the separate [Laravel orchestrator](../laravel-orchestrator/README.md) cron and set `POSTIZ_BACKEND_SCHEDULER=false` here. That covers comments, repeat posts, notifications and emails, webhooks, plugs, autopost, token refresh, media processing and clipping. The commands below remain for a backend-only install.
+
 After applying the migrations, confirm the registered schedule and run a worker batch locally.
 
 ```powershell

@@ -33,6 +33,7 @@ const AdminErrorsPage = lazy(() => import('./pages/dashboard/AdminErrorsPage'));
 const AdminStatsPage = lazy(() => import('./pages/dashboard/AdminStatsPage'));
 const ErrorPage = lazy(() => import('./pages/dashboard/ErrorPage'));
 const InboxPage = lazy(() => import('./pages/dashboard/InboxPage'));
+const GoogleWorkspacePage = lazy(() => import('./pages/dashboard/GoogleWorkspacePage'));
 
 // Standalone pages
 const PreviewPage = lazy(() => import('./pages/preview/PreviewPage'));
@@ -40,6 +41,7 @@ const OAuthPage = lazy(() => import('./pages/oauth/OAuthPage'));
 const IntegrationSocialPage = lazy(() => import('./pages/integrations/IntegrationSocialPage'));
 const IntegrationConnectPage = lazy(() => import('./pages/integrations/IntegrationConnectPage'));
 const GmailCallbackPage = lazy(() => import('./pages/integrations/GmailCallbackPage'));
+const GoogleWorkspaceCallbackPage = lazy(() => import('./pages/integrations/GoogleWorkspaceCallbackPage'));
 
 function AppRoutes() {
   const { status, isAuthenticated, isPublic } = useAuthGuard();
@@ -92,6 +94,7 @@ function AppRoutes() {
           <Route path="/admin/errors" element={<AdminErrorsPage />} />
           <Route path="/admin/stats" element={<AdminStatsPage />} />
           <Route path="/inbox" element={<InboxPage />} />
+          <Route path="/google-workspace" element={<GoogleWorkspacePage />} />
           <Route path="/err" element={<ErrorPage />} />
         </Route>
 
@@ -101,6 +104,7 @@ function AppRoutes() {
         <Route path="/integrations/social/:provider" element={<IntegrationSocialPage />} />
         <Route path="/integrations/connect/:token" element={<IntegrationConnectPage />} />
         <Route path="/integrations/gmail/callback" element={<GmailCallbackPage />} />
+        <Route path="/integrations/google/callback" element={<GoogleWorkspaceCallbackPage />} />
 
         {/* Redirects */}
         <Route path="/" element={<Navigate to="/launches" replace />} />

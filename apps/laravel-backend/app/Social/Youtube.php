@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Validator;
 
 class Youtube extends OAuthChannel implements PublishSettings
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const UPLOAD = 'https://www.googleapis.com/upload/youtube/v3/videos';
 
     public function name(): string
@@ -110,9 +112,7 @@ class Youtube extends OAuthChannel implements PublishSettings
             throw new PublishException('The video is missing from local storage.', retryable: false);
         }
         $size = $disk->size($media->disk_path);
-        $token = $this->refreshableToken($post, fn (string $refresh) => $this->tokenSession($this->exchange([
-            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
-        ])));
+        $token = $this->refreshableToken($post, $this->renew(...));
         $client = $this->client()->withToken($token);
         $session = $post->provider_upload_session;
         $offset = 0;
@@ -222,6 +222,13 @@ class Youtube extends OAuthChannel implements PublishSettings
         }
 
         return $url;
+    }
+
+    protected function renew(string $refresh): array
+    {
+        return $this->tokenSession($this->exchange([
+            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
+        ]));
     }
 
     private function exchange(array $form): Response

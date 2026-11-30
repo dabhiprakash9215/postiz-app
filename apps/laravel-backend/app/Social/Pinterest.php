@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Validator;
 
 class Pinterest extends OAuthChannel implements PublishSettings
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const API = 'https://api.pinterest.com/v5/';
 
     public function name(): string
@@ -125,9 +127,14 @@ class Pinterest extends OAuthChannel implements PublishSettings
 
     private function accountToken(SocialConnection $channel): string
     {
-        return $this->refreshableConnectionToken($channel, fn (string $refresh) => $this->tokenSession($this->exchange([
+        return $this->refreshableConnectionToken($channel, $this->renew(...));
+    }
+
+    protected function renew(string $refresh): array
+    {
+        return $this->tokenSession($this->exchange([
             'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
-        ])));
+        ]));
     }
 
     private function exchange(array $form): Response

@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Validator;
 
 class Tumblr extends OAuthChannel implements PageOAuth, PublishSettings
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const API = 'https://api.tumblr.com/v2/';
 
     public function name(): string
@@ -88,9 +90,7 @@ class Tumblr extends OAuthChannel implements PageOAuth, PublishSettings
 
     public function publish(Post $post): array
     {
-        $token = $this->refreshableToken($post, fn (string $refresh) => $this->tokenSession($this->exchange([
-            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
-        ])));
+        $token = $this->refreshableToken($post, $this->renew(...));
         $client = $this->client()->withToken($token);
         $settings = $post->provider_settings ?? [];
         $content = [];
@@ -128,6 +128,13 @@ class Tumblr extends OAuthChannel implements PageOAuth, PublishSettings
         }
 
         return ['id' => (string) $id, 'url' => 'https://www.tumblr.com/'.$blog.'/'.$id];
+    }
+
+    protected function renew(string $refresh): array
+    {
+        return $this->tokenSession($this->exchange([
+            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
+        ]));
     }
 
     private function exchange(array $form): Response

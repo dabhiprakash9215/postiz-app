@@ -5,7 +5,7 @@ namespace App\Social;
 use App\Models\Post;
 use Illuminate\Support\Facades\Validator;
 
-class Moltbook extends DirectChannel implements MarkdownPublisher
+class Moltbook extends DirectChannel implements Comments, MarkdownPublisher
 {
     private const API = 'https://www.moltbook.com/api/v1/';
 
@@ -79,6 +79,41 @@ class Moltbook extends DirectChannel implements MarkdownPublisher
         }
 
         return ['id' => $id, 'url' => 'https://www.moltbook.com/post/'.$id];
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS comments on the post and nests each later comment under the previous one.
+        if (! $this->validId($rootId) || ($previousId !== null && ! $this->validCommentId($previousId)) || $post->attachments->isNotEmpty()) {
+            throw new PublishException('Moltbook comments are text only and need a published post.', retryable: false);
+        }
+        $client = $this->client()->withToken($this->token($post));
+        $response = $this->write($post, fn () => $client->post(self::API.'posts/'.$rootId.'/comments', [
+            'content' => $post->content, ...($previousId !== null ? ['parent_id' => $previousId] : []),
+        ]));
+        if ($response->json('verification_required') === true || $response->json('comment.verification_status') === 'pending'
+            || $response->json('comment.verification') !== null || $response->json('verification') !== null) {
+            throw new PublishException('Moltbook requires verification before this comment can go live. Check the agent on Moltbook.', retryable: false);
+        }
+        $id = $response->json('comment.id');
+        if (is_int($id)) {
+            $id = (string) $id;
+        }
+        if ($response->json('success') !== true || ! $this->validCommentId($id)) {
+            throw new PublishException('Moltbook did not return a usable comment receipt.', retryable: false);
+        }
+
+        return ['id' => $id, 'url' => 'https://www.moltbook.com/post/'.$rootId];
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
+    }
+
+    private function validCommentId(mixed $id): bool
+    {
+        return is_string($id) && preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $id) === 1;
     }
 
     private function validId(mixed $id): bool

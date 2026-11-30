@@ -6,14 +6,13 @@ use App\Models\SocialConnection;
 use App\Services\GmailService;
 use App\Operations\PrismaImport;
 use App\Operations\PublishDiagnostics;
+use App\Operations\PublishDue;
 use App\Operations\ReleaseVerification;
-use App\Social\ScheduledPublishing;
 use App\Social\PublishException;
 use App\Social\Twitch;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
@@ -25,7 +24,7 @@ Artisan::command('postiz:import-prisma {snapshot} {--database=} {--media-dir=} {
     );
 })->purpose('Reconcile or import a private Prisma export into an empty MySQL database');
 
-Artisan::command('postiz:publish-due {--limit=5} {--seconds=45}', function (ScheduledPublishing $publishing): int {
+Artisan::command('postiz:publish-due {--limit=5} {--seconds=45}', function (PublishDue $publishDue): int {
     $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 20]]);
     $seconds = filter_var($this->option('seconds'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 60]]);
     if ($limit === false || $seconds === false) {
@@ -34,26 +33,8 @@ Artisan::command('postiz:publish-due {--limit=5} {--seconds=45}', function (Sche
         return 1;
     }
 
-    $lock = Cache::lock('postiz-publish-due', 240);
-    if (! $lock->get()) {
+    if (! $publishDue->run($limit, $seconds, fn (string $line) => $this->line($line))) {
         $this->line('Publishing is already running.');
-
-        return 0;
-    }
-    try {
-        $activity = DB::table('publish_scheduler_activity')->where('id', 1);
-        $activity->update(['last_started_at' => now()]);
-        $deadline = hrtime(true) + $seconds * 1_000_000_000;
-        $jobs = ScheduledPublishJob::query()->due()->orderBy('available_at')->orderBy('post_id')->limit($limit)->pluck('post_id');
-        foreach ($jobs as $postId) {
-            if (hrtime(true) >= $deadline) {
-                break;
-            }
-            $this->line($postId.' '.$publishing->run($postId));
-        }
-        $activity->update(['last_finished_at' => now()]);
-    } finally {
-        $lock->release();
     }
 
     return 0;
@@ -149,6 +130,9 @@ Artisan::command('postiz:twitch-validate', function (Twitch $twitch): int {
     return $failed ? 1 : 0;
 })->purpose('Check active Twitch authorizations and remove revoked sessions');
 
-Schedule::command('postiz:publish-due')->everyMinute()->withoutOverlapping(4);
-Schedule::command('postiz:gmail-sync')->everyFiveMinutes()->withoutOverlapping(4);
-Schedule::command('postiz:twitch-validate')->hourly()->withoutOverlapping(60)->runInBackground();
+// Set POSTIZ_BACKEND_SCHEDULER=false once apps/laravel-orchestrator runs the cron.
+if (config('postiz.backend_scheduler')) {
+    Schedule::command('postiz:publish-due')->everyMinute()->withoutOverlapping(4);
+    Schedule::command('postiz:gmail-sync')->everyFiveMinutes()->withoutOverlapping(4);
+    Schedule::command('postiz:twitch-validate')->hourly()->withoutOverlapping(60)->runInBackground();
+}

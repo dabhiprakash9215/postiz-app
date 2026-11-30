@@ -109,4 +109,31 @@ class UserController
 
         return response('', 200);
     }
+
+    public function emailNotifications(Request $request): Response
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'sendSuccessEmails' => $user->send_success_emails,
+            'sendFailureEmails' => $user->send_failure_emails,
+            'sendStreakEmails' => $user->send_streak_emails,
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    public function updateEmailNotifications(Request $request): Response
+    {
+        $data = $request->validate([
+            'sendSuccessEmails' => ['required', 'boolean'],
+            'sendFailureEmails' => ['required', 'boolean'],
+            'sendStreakEmails' => ['required', 'boolean'],
+        ]);
+        $request->user()->forceFill([
+            'send_success_emails' => $data['sendSuccessEmails'],
+            'send_failure_emails' => $data['sendFailureEmails'],
+            'send_streak_emails' => $data['sendStreakEmails'],
+        ])->save();
+
+        return response('', 200);
+    }
 }

@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -65,11 +66,18 @@ class BlueskyPublishingTest extends TestCase
         $channel = $this->connect($owner);
         $payload = $this->payload($channel, null, 'now');
 
-        $failed = $this->postJson('/api/posts', $payload, $owner)->assertStatus(502);
-        $this->assertDatabaseHas('posts', ['id' => $failed->json('id'), 'state' => 'ERROR']);
-        $saved = Post::findOrFail($failed->json('id'));
+        $this->freezeSecond();
 
-        $this->postJson('/api/posts', $payload, $owner)->assertOk()->assertJsonPath('0.releaseId', 'at://'.self::DID.'/app.bsky.feed.post/'.$saved->record_key);
+        // A retryable publish-now failure goes to the scheduler, like the NestJS workflow retry.
+        $id = $this->postJson('/api/posts', $payload, $owner)->assertOk()->assertJsonPath('0.state', 'QUEUE')->json('0.id');
+        $this->assertDatabaseHas('scheduled_publish_jobs', ['post_id' => $id, 'status' => 'queued', 'attempts' => 1]);
+        $this->postJson('/api/posts', $payload, $owner)->assertStatus(409);
+
+        $this->travel(1)->minutes();
+        $this->assertSame(0, Artisan::call('postiz:publish-due'));
+        $saved = Post::findOrFail($id);
+        $this->assertSame('PUBLISHED', $saved->state);
+        $this->assertSame('at://'.self::DID.'/app.bsky.feed.post/'.$saved->record_key, $saved->release_id);
         $this->assertSame(1, Http::recorded(fn (Request $request) => str_ends_with($request->url(), 'com.atproto.repo.createRecord'))->count());
     }
 

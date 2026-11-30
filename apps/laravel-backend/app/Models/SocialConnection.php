@@ -19,6 +19,7 @@ class SocialConnection extends Model
     protected $casts = [
         'app_password' => 'encrypted', 'access_token' => 'encrypted', 'refresh_token' => 'encrypted',
         'access_expires_at' => 'datetime', 'publish_blocked_until' => 'datetime', 'disabled' => 'boolean', 'provider_data' => 'array',
+        'refresh_needed' => 'boolean', 'in_between_steps' => 'boolean',
     ];
 
     protected $dateFormat = 'Y-m-d H:i:s.v';

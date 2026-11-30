@@ -9,7 +9,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
-class FacebookPage extends OAuthChannel implements PageOAuth
+class FacebookPage extends OAuthChannel implements Comments, PageOAuth
 {
     private const SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_posts';
 
@@ -131,6 +131,35 @@ class FacebookPage extends OAuthChannel implements PageOAuth
 
         return ['id' => $id, 'url' => is_string($link) && strlen($link) <= 255 && preg_match('~\Ahttps://(?:www\.)?facebook\.com/~', $link)
             ? $link : 'https://www.facebook.com/'.$page.'/posts/'.Str::afterLast($id, '_')];
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        if (! $this->enabled()) {
+            throw new PublishException('Facebook Page publishing is unavailable in the server configuration.', retryable: false);
+        }
+        if ($post->attachments->isNotEmpty()) {
+            throw new PublishException('Facebook Page comments support text only.', retryable: false);
+        }
+        // NestJS replies to the previous comment, or to the post for the first one.
+        $target = $previousId ?? $rootId;
+        if (! preg_match('/\A[0-9]+(?:_[0-9]+)?\z/', $target)) {
+            throw new PublishException('The Facebook post this comment replies to has no usable ID.', retryable: false);
+        }
+        $token = $this->token($post);
+        $result = $this->write($post, fn () => $this->api($token)->post($this->graph().$target.'/comments?fields=id,permalink_url', ['message' => $post->content]));
+        $id = $result->json('id');
+        if (! is_string($id) || ! preg_match('/\A[0-9]+(?:_[0-9]+)?\z/', $id)) {
+            throw new PublishException('Facebook did not return a usable comment receipt.', retryable: false);
+        }
+        $link = $result->json('permalink_url');
+
+        return ['id' => $id, 'url' => is_string($link) && strlen($link) <= 255 && preg_match('~\Ahttps://(?:www\.)?facebook\.com/~', $link) ? $link : null];
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
     }
 
     private function upload(string $token, string $endpoint, Media $media): string

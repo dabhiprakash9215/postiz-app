@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
-class Bluesky
+class Bluesky implements Comments
 {
     public const COLLECTION = 'app.bsky.feed.post';
 
@@ -78,7 +78,7 @@ class Bluesky
         throw new BlueskyException('This account needs a Bluesky-hosted personal data server.', retryable: false);
     }
 
-    private function session(SocialConnection $connection): array
+    protected function session(SocialConnection $connection): array
     {
         try {
             return Cache::lock('postiz-bluesky-session:'.$connection->id, 60)->block(5, function () use ($connection): array {
@@ -134,7 +134,19 @@ class Bluesky
         return $this->parseSession($response, $channel->pds_endpoint);
     }
 
-    public function publish(Post $post, bool $retry): array
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // A reply's record key is fixed by its own row, so checking for an
+        // existing record first makes a repeated attempt idempotent.
+        return $this->publish($post, true, ['root' => $rootId, 'parent' => $previousId ?? $rootId]);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 4;
+    }
+
+    public function publish(Post $post, bool $retry, ?array $reply = null): array
     {
         $integration = $post->connection;
         $session = $this->session($integration);
@@ -163,6 +175,10 @@ class Bluesky
             'text' => $post->content,
             'createdAt' => $post->publish_date->toISOString(),
         ];
+        if ($reply !== null) {
+            // NestJS reply refs: the thread root and the post replied to, each with its CID.
+            $record['reply'] = ['root' => $this->strongRef($client, $reply['root'], $session['did']), 'parent' => $this->strongRef($client, $reply['parent'], $session['did'])];
+        }
         if ($post->attachments->isNotEmpty()) {
             $record['embed'] = ['$type' => 'app.bsky.embed.images', 'images' => $this->uploadImages($client, $post)];
         }
@@ -185,6 +201,22 @@ class Bluesky
         }
 
         throw new BlueskyException('Bluesky did not confirm publication. Retry this saved post to check or publish it again.');
+    }
+
+    private function strongRef(PendingRequest $client, string $uri, string $did): array
+    {
+        $prefix = 'at://'.$did.'/'.self::COLLECTION.'/';
+        $rkey = substr($uri, strlen($prefix));
+        if (! str_starts_with($uri, $prefix) || ! preg_match('/\A[a-z2-7]{13}\z/', $rkey)) {
+            throw new BlueskyException('The Bluesky post this comment replies to is not usable.', retryable: false);
+        }
+        $response = $client->get('com.atproto.repo.getRecord', ['repo' => $did, 'collection' => self::COLLECTION, 'rkey' => $rkey]);
+        $cid = $response->json('cid');
+        if (! $response->successful() || $response->json('uri') !== $uri || ! is_string($cid) || $cid === '') {
+            throw new BlueskyException('Bluesky could not find the post this comment replies to.', retryable: $response->serverError());
+        }
+
+        return ['uri' => $uri, 'cid' => $cid];
     }
 
     private function uploadImages(PendingRequest $client, Post $post): array
@@ -224,7 +256,7 @@ class Bluesky
         throw new BlueskyException('Bluesky could not verify the existing publication. Review the saved post.', retryable: $response->serverError());
     }
 
-    private function checkRateLimit(Response $response): void
+    protected function checkRateLimit(Response $response): void
     {
         if ($response->status() !== 429) {
             return;
@@ -245,7 +277,7 @@ class Bluesky
         return is_string($endpoint) && preg_match('/\Ahttps:\/\/(?:bsky\.social|(?:[a-z0-9-]+\.)+host\.bsky\.network)\/?\z/', $endpoint) === 1;
     }
 
-    private function client(string $service = self::SERVICE): PendingRequest
+    protected function client(string $service = self::SERVICE): PendingRequest
     {
         return Http::baseUrl($service.'/xrpc/')->acceptJson()->connectTimeout(4)->timeout(10)->withoutRedirecting();
     }

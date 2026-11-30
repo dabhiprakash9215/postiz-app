@@ -14,7 +14,11 @@ class Media extends Model
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['disk_path'];
+    protected $hidden = ['disk_path', 'processing_error', 'processing_job_id'];
+
+    protected $attributes = ['status' => 'ready'];
+
+    protected $casts = ['file_size' => 'integer'];
 
     protected $dateFormat = 'Y-m-d H:i:s.v';
 
@@ -36,7 +40,9 @@ class Media extends Model
             'thumbnail' => null,
             'thumbnailTimestamp' => null,
             'createdAt' => $this->created_at->toISOString(),
-            'status' => 'ready',
+            // processing while the media service normalizes the upload; a
+            // failed run keeps the original file in place
+            'status' => $this->status ?? 'ready',
         ];
     }
 }

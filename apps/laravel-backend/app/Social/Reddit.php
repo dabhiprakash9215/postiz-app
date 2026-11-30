@@ -7,8 +7,10 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Validator;
 
-class Reddit extends OAuthChannel implements MarkdownPublisher
+class Reddit extends OAuthChannel implements Comments, MarkdownPublisher
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const OAUTH_API = 'https://oauth.reddit.com/';
     private const WEBSITE = 'https://www.reddit.com/';
 
@@ -81,9 +83,7 @@ class Reddit extends OAuthChannel implements MarkdownPublisher
         if ($error !== null || $post->attachments->isNotEmpty()) {
             throw new PublishException($error ?? 'Reddit supports text posts in this channel.', retryable: false);
         }
-        $token = $this->refreshableToken($post, fn (string $refresh) => $this->tokenSession($this->exchange([
-            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
-        ])));
+        $token = $this->refreshableToken($post, $this->renew(...));
         $form = [
             'api_type' => 'json', 'kind' => 'self', 'sr' => $settings['subreddit'],
             'title' => $settings['title'], 'text' => $post->content,
@@ -109,9 +109,46 @@ class Reddit extends OAuthChannel implements MarkdownPublisher
         return ['id' => $id, 'url' => self::WEBSITE.'comments/'.$id.'/'];
     }
 
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS comments on the submission itself (thing_id t3_<root>), not on the previous comment.
+        if (! $this->validId($rootId) || $post->attachments->isNotEmpty()) {
+            throw new PublishException('Reddit comments are text only and need a published submission.', retryable: false);
+        }
+        $token = $this->refreshableToken($post, $this->renew(...));
+        $response = $this->write($post, fn () => $this->client()->withToken($token)->asForm()->post(self::OAUTH_API.'api/comment', [
+            'api_type' => 'json', 'thing_id' => 't3_'.$rootId, 'text' => $post->content,
+        ]));
+        $id = $response->json('json.data.things.0.data.id');
+        $errors = $response->json('json.errors');
+        if ($id === null && is_array($errors) && $errors !== []) {
+            $this->writeClaim($post)->update(['provider_write_started_at' => null]);
+            throw new PublishException('Reddit rejected the comment. Check the subreddit rules and account permissions.', retryable: false);
+        }
+        if (! $this->validId($id)) {
+            throw new PublishException('Reddit did not return a usable comment receipt.', retryable: false);
+        }
+        $permalink = $response->json('json.data.things.0.data.permalink');
+
+        return ['id' => $id, 'url' => is_string($permalink) && preg_match('~\A/r/[A-Za-z0-9_]{2,21}/comments/[A-Za-z0-9/_-]+\z~', $permalink) === 1
+            ? rtrim(self::WEBSITE, '/').$permalink : self::WEBSITE.'comments/'.$rootId.'/_/'.$id.'/'];
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
+    }
+
     protected function client(): PendingRequest
     {
         return parent::client()->withUserAgent(config('postiz.reddit_user_agent'));
+    }
+
+    protected function renew(string $refresh): array
+    {
+        return $this->tokenSession($this->exchange([
+            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
+        ]));
     }
 
     private function exchange(array $form): Response

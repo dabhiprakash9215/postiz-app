@@ -58,8 +58,37 @@ return [
     'facebook_disable_insights' => (bool) env('FACEBOOK_DISABLE_INSIGHTS', false),
     'google_client_id' => env('GOOGLE_CLIENT_ID'),
     'google_client_secret' => env('GOOGLE_CLIENT_SECRET'),
+    // Minutes before a scheduled post publishes that members get a reminder
+    // (in-app + email) and that Google Calendar events alert (popup + email).
+    'publish_reminder_minutes' => (int) env('POSTIZ_PUBLISH_REMINDER_MINUTES', 15),
     'jwt_secret' => env('JWT_SECRET'),
     'storage_provider' => env('STORAGE_PROVIDER', 'local'),
     'upload_directory' => env('UPLOAD_DIRECTORY'),
     'api_limit' => (int) env('API_LIMIT', 300),
+    'backend_scheduler' => (bool) env('POSTIZ_BACKEND_SCHEDULER', true),
+    // Media processing, AI video generation and clipping. The media service
+    // only reads and writes presigned URLs, so files are staged in an
+    // S3-compatible bucket (Cloudflare R2) while a job runs.
+    'cloudflare_account_id' => env('CLOUDFLARE_ACCOUNT_ID'),
+    'cloudflare_access_key' => env('CLOUDFLARE_ACCESS_KEY'),
+    'cloudflare_secret_access_key' => env('CLOUDFLARE_SECRET_ACCESS_KEY'),
+    'cloudflare_region' => env('CLOUDFLARE_REGION', 'auto'),
+    'cloudflare_bucketname' => env('CLOUDFLARE_BUCKETNAME'),
+    'cloudflare_endpoint' => env('CLOUDFLARE_S3_ENDPOINT'),
+    'runpod_api_key' => env('RUNPOD_API_KEY'),
+    'runpod_api_url' => env('RUNPOD_API_URL', 'https://api.runpod.ai/v2'),
+    'runpod_endpoint_id' => env('RUNPOD_ENDPOINT_ID'),
+    'runpod_ingest_endpoint_id' => env('RUNPOD_INGEST_ENDPOINT_ID'),
+    'runpod_clipper_endpoint_id' => env('RUNPOD_CLIPPER_ENDPOINT_ID'),
+    'deepgram_api_key' => env('DEEPGRAM_API_KEY'),
+    'openai_api_key' => env('OPENAI_API_KEY'),
+    'openai_model' => env('OPENAI_MODEL', 'gpt-6.2-sol'),
+    'evolink_api_key' => env('EVOLINK_API_KEY'),
+    'elevenlabs_api_key' => env('ELEVENSLABS_API_KEY'),
+    'fal_key' => env('FAL_KEY'),
+    'media_max_bytes' => (int) env('POSTIZ_MEDIA_MAX_BYTES', 1073741824),
+    // Monthly allowances per organization (calendar month, UTC). Empty means
+    // unmetered, like an install without billing.
+    'ai_video_credits' => env('POSTIZ_AI_VIDEO_CREDITS'),
+    'clipping_minutes' => env('POSTIZ_CLIPPING_MINUTES'),
 ];

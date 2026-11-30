@@ -7,6 +7,8 @@ use Illuminate\Http\Client\Response;
 
 class InstagramStandalone extends InstagramChannel
 {
+    protected const RENEWS_WITH = self::RENEW_ACCESS_TOKEN;
+
     private const API = 'https://graph.instagram.com/';
 
     public function name(): string
@@ -63,14 +65,19 @@ class InstagramStandalone extends InstagramChannel
 
     protected function token(Post $post): string
     {
-        return $this->renewableToken($post, fn (string $token) => $this->session($this->client()->get(self::API.'refresh_access_token', [
-            'grant_type' => 'ig_refresh_token', 'access_token' => $token,
-        ])));
+        return $this->renewableToken($post, $this->renew(...));
     }
 
     protected function graph(string $path): string
     {
         return self::API.config('postiz.instagram_graph_version').'/'.$path;
+    }
+
+    protected function renew(string $token): array
+    {
+        return $this->session($this->client()->get(self::API.'refresh_access_token', [
+            'grant_type' => 'ig_refresh_token', 'access_token' => $token,
+        ]));
     }
 
     private function session(Response $response): array

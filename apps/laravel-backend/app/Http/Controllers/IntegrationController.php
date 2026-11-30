@@ -150,7 +150,7 @@ class IntegrationController
             'provider' => 'bluesky',
             'account_id' => $session['did'],
         ], $bluesky->sessionAttributes($session) + [
-            'handle' => $session['handle'], 'app_password' => $data['password'], 'disabled' => false,
+            'handle' => $session['handle'], 'app_password' => $data['password'], 'disabled' => false, 'refresh_needed' => false,
             'credential_version' => (string) Str::uuid(),
         ]);
 
@@ -277,7 +277,7 @@ class IntegrationController
         return SocialConnection::query()->updateOrCreate([
             'organization_id' => $request->attributes->get('organization')->id,
             'provider' => $provider, 'account_id' => $credentials['account_id'],
-        ], $credentials + ['disabled' => false, 'publish_blocked_until' => null, 'credential_version' => (string) Str::uuid()]);
+        ], $credentials + ['disabled' => false, 'refresh_needed' => false, 'publish_blocked_until' => null, 'credential_version' => (string) Str::uuid()]);
     }
 
     private function pageKey(string $selection): string
@@ -327,7 +327,7 @@ class IntegrationController
             'provider' => 'mastodon', 'account_id' => $account['account_id'],
         ], [
             'handle' => $account['handle'], 'access_token' => $account['access_token'], 'service_origin' => $origin,
-            'disabled' => false, 'credential_version' => (string) Str::uuid(),
+            'disabled' => false, 'refresh_needed' => false, 'credential_version' => (string) Str::uuid(),
         ]);
 
         return response()->json(['id' => $channel->id, 'inBetweenSteps' => false])->header('Cache-Control', 'private, no-store');
@@ -388,7 +388,7 @@ class IntegrationController
             'editor' => $direct instanceof MarkdownPublisher ? 'markdown' : 'normal',
             'disabled' => $channel->disabled,
             'inBetweenSteps' => false,
-            'refreshNeeded' => (($direct instanceof Threads || $direct instanceof InstagramStandalone) && $channel->access_expires_at?->isPast())
+            'refreshNeeded' => $channel->refresh_needed || (($direct instanceof Threads || $direct instanceof InstagramStandalone) && $channel->access_expires_at?->isPast())
                 || ($direct instanceof LinkedIn && ! $channel->getRawOriginal('refresh_token') && $channel->access_expires_at?->lte(now()->addMinute())),
             'isCustomFields' => $bluesky,
             ...($bluesky ? ['customFields' => $this->fields()] : []),

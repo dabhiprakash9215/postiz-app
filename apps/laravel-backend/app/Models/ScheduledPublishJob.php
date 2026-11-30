@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ScheduledPublishJob extends Model
 {
@@ -20,9 +21,14 @@ class ScheduledPublishJob extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['available_at' => 'datetime', 'leased_until' => 'datetime', 'attempts' => 'integer'];
+    protected $casts = ['available_at' => 'datetime', 'leased_until' => 'datetime', 'attempts' => 'integer', 'pending_checks' => 'integer'];
 
     protected $dateFormat = 'Y-m-d H:i:s.v';
+
+    public function post(): BelongsTo
+    {
+        return $this->belongsTo(Post::class);
+    }
 
     public function scopeDue(Builder $query): void
     {

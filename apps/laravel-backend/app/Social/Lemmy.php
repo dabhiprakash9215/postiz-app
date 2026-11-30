@@ -5,7 +5,7 @@ namespace App\Social;
 use App\Models\Post;
 use Illuminate\Support\Facades\Validator;
 
-class Lemmy extends DirectChannel implements MarkdownPublisher
+class Lemmy extends DirectChannel implements Comments, MarkdownPublisher
 {
     public function name(): string
     {
@@ -114,6 +114,30 @@ class Lemmy extends DirectChannel implements MarkdownPublisher
         }
 
         return ['id' => (string) $postId, 'url' => $origin.'/post/'.$postId];
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        // NestJS comments on the post itself (post_id), without a parent comment.
+        if (! $this->validId($rootId) || $post->attachments->isNotEmpty()) {
+            throw new PublishException('Lemmy comments are text only and need a published post.', retryable: false);
+        }
+        $origin = $this->origin($post->connection->service_origin ?? '');
+        $client = $this->client()->withToken($this->token($post));
+        $response = $this->write($post, fn () => $client->post($origin.'/api/v3/comment', [
+            'post_id' => (int) $rootId, 'content' => $post->content,
+        ]));
+        $commentId = $response->json('comment_view.comment.id');
+        if (! $this->validId($commentId)) {
+            throw new PublishException('Lemmy did not return a usable comment receipt.', retryable: false);
+        }
+
+        return ['id' => (string) $commentId, 'url' => $origin.'/comment/'.$commentId];
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
     }
 
     private function origin(string $url): string

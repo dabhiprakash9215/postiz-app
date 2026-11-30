@@ -3,9 +3,11 @@
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\GmailController;
+use App\Http\Controllers\GoogleWorkspaceController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\IntegrationController;
 use App\Http\Controllers\MediaController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\UserController;
@@ -67,7 +69,8 @@ Route::middleware(CheckRequestOrigin::class)->group(function (): void {
             Route::post('timezone', 'timezone');
             Route::get('self', 'self')->middleware(SelectOrganization::class);
             Route::post('api-key/rotate', 'rotateApiKey')->middleware([SelectOrganization::class, 'throttle:10,1,postiz-key-rotation:']);
-            Route::get('email-notifications', fn () => response()->json(['sendSuccessEmails' => true, 'sendFailureEmails' => true]));
+            Route::get('email-notifications', 'emailNotifications');
+            Route::post('email-notifications', 'updateEmailNotifications');
             Route::get('delete-account-info', fn () => response()->json(['hasSubscription' => false, 'hasAdditionalMembers' => false]));
             Route::get('oauth-app', fn () => response()->json(null));
         });
@@ -129,7 +132,8 @@ Route::middleware(CheckRequestOrigin::class)->group(function (): void {
             Route::get('third-party', fn () => response()->json([]));
             Route::get('third-party/list', fn () => response()->json([]));
             Route::get('announcements', fn () => response()->json([]));
-            Route::get('notifications', fn () => response()->json(['notifications' => [], 'total' => 0]));
+            Route::get('notifications', [NotificationController::class, 'count']);
+            Route::get('notifications/list', [NotificationController::class, 'list']);
             Route::get('autopost', fn () => response()->json([]));
             Route::get('webhooks', fn () => response()->json([]));
 
@@ -142,6 +146,19 @@ Route::middleware(CheckRequestOrigin::class)->group(function (): void {
                 Route::get('messages/{id}', 'showMessage')->whereUuid('id');
                 Route::post('send', 'send');
                 Route::delete('accounts/{id}', 'disconnect')->whereUuid('id');
+            });
+
+            Route::prefix('google-workspace')->controller(GoogleWorkspaceController::class)->group(function (): void {
+                Route::get('connect', 'connect')->middleware('throttle:20,1');
+                Route::post('callback', 'callback')->middleware('throttle:20,1');
+                Route::get('accounts', 'accounts');
+                Route::put('accounts/{id}', 'update')->whereUuid('id');
+                Route::post('accounts/{id}/sync', 'sync')->whereUuid('id')->middleware('throttle:10,1');
+                Route::delete('accounts/{id}', 'disconnect')->whereUuid('id');
+                Route::get('accounts/{id}/events', 'events')->whereUuid('id');
+                Route::post('accounts/{id}/events', 'storeEvent')->whereUuid('id')->middleware('throttle:30,1');
+                Route::put('accounts/{id}/events/{eventId}', 'updateEvent')->whereUuid('id')->where('eventId', '[A-Za-z0-9_]{1,1024}')->middleware('throttle:30,1');
+                Route::delete('accounts/{id}/events/{eventId}', 'destroyEvent')->whereUuid('id')->where('eventId', '[A-Za-z0-9_]{1,1024}')->middleware('throttle:30,1');
             });
         });
     });

@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Validator;
 
 class Gmb extends OAuthChannel implements PageOAuth, PublishSettings
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const ADMIN = 'https://mybusinessaccountmanagement.googleapis.com/v1/';
     private const INFORMATION = 'https://mybusinessbusinessinformation.googleapis.com/v1/';
     private const POSTS = 'https://mybusiness.googleapis.com/v4/';
@@ -128,9 +130,7 @@ class Gmb extends OAuthChannel implements PageOAuth, PublishSettings
         if ($error !== null) {
             throw new PublishException($error, retryable: false);
         }
-        $client = $this->client()->withToken($this->refreshableToken($post, fn (string $refresh) => $this->tokenSession($this->exchange([
-            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
-        ]))));
+        $client = $this->client()->withToken($this->refreshableToken($post, $this->renew(...)));
         $parent = 'accounts/'.$location[1].'/locations/'.$location[2].'/localPosts';
         $response = $post->release_id === null
             ? $this->write($post, fn () => $client->post(self::POSTS.$parent, $this->payload($post, $settings)))
@@ -232,6 +232,13 @@ class Gmb extends OAuthChannel implements PageOAuth, PublishSettings
             $seen[$token] = true;
             $query['pageToken'] = $token;
         } while (count($seen) < 10);
+    }
+
+    protected function renew(string $refresh): array
+    {
+        return $this->tokenSession($this->exchange([
+            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
+        ]));
     }
 
     private function exchange(array $form): Response

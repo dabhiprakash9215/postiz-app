@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Validator;
 
 class TikTok extends OAuthChannel implements PublishSettings
 {
+    protected const RENEWS_WITH = self::RENEW_REFRESH_TOKEN;
+
     private const API = 'https://open.tiktokapis.com/v2/';
 
     public function name(): string
@@ -91,9 +93,7 @@ class TikTok extends OAuthChannel implements PublishSettings
         if ($error !== null || ! $video?->isVideo()) {
             throw new PublishException($error ?? 'Attach one MP4 video.', retryable: false);
         }
-        $token = $this->refreshableToken($post, fn (string $refresh) => $this->tokenSession($this->exchange([
-            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
-        ])));
+        $token = $this->refreshableToken($post, $this->renew(...));
         $client = $this->client()->withToken($token);
         $session = $post->provider_upload_session;
         $disk = Storage::disk('local');
@@ -107,7 +107,7 @@ class TikTok extends OAuthChannel implements PublishSettings
                 return $status['receipt'];
             }
             if ($status['uploadPending'] !== true || $session['uploaded'] || $status['bytes'] !== 0) {
-                throw new PublishException('TikTok is processing this video. Retry the saved upload to check delivery.');
+                throw new PublishException('TikTok is processing this video. Retry the saved upload to check delivery.', pending: true);
             }
             if ($session['expires'] <= now()->timestamp) {
                 throw new PublishException('This TikTok upload session expired. Check the TikTok inbox before creating another upload.', retryable: false);
@@ -129,7 +129,7 @@ class TikTok extends OAuthChannel implements PublishSettings
         $this->saveSession($post, $session);
         $status = $this->status($client, $session['id']);
 
-        return $status['receipt'] ?? throw new PublishException('TikTok is processing this video. Retry the saved upload to check delivery.');
+        return $status['receipt'] ?? throw new PublishException('TikTok is processing this video. Retry the saved upload to check delivery.', pending: true);
     }
 
     private function start(Post $post, PendingRequest $client, int $size): array
@@ -220,6 +220,13 @@ class TikTok extends OAuthChannel implements PublishSettings
         if (! preg_match('~\Ahttps://open-upload\.tiktokapis\.com/video/\?[^\s#]+\z~', $url)) {
             throw new PublishException('TikTok did not return a recognized video upload host.', retryable: false);
         }
+    }
+
+    protected function renew(string $refresh): array
+    {
+        return $this->tokenSession($this->exchange([
+            'grant_type' => 'refresh_token', 'refresh_token' => $refresh,
+        ]));
     }
 
     private function exchange(array $params): Response

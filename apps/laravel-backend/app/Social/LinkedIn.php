@@ -10,7 +10,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-class LinkedIn extends OAuthChannel
+class LinkedIn extends OAuthChannel implements Comments
 {
     protected const API = 'https://api.linkedin.com/';
 
@@ -97,6 +97,31 @@ class LinkedIn extends OAuthChannel
         }
 
         return ['id' => $id, 'url' => 'https://www.linkedin.com/feed/update/'.$id.'/'];
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        if ($post->attachments->isNotEmpty()) {
+            throw new PublishException('LinkedIn comments support text only.', retryable: false);
+        }
+        // NestJS comments on the published post itself, never on the previous comment.
+        if (! preg_match('/\Aurn:li:(?:ugcPost|share):[0-9]{1,24}\z/', $rootId)) {
+            throw new PublishException('The LinkedIn post this comment replies to has no usable ID.', retryable: false);
+        }
+        $token = $this->token($post);
+        $body = ['actor' => $this->author($post->connection), 'object' => $rootId, 'message' => ['text' => addcslashes($post->content, '\\|{}@[]()<>#*_~')]];
+        $response = $this->write($post, fn () => $this->rest($token)->post(self::API.'rest/socialActions/'.rawurlencode($rootId).'/comments', $body));
+        $id = $response->json('$URN') ?? rawurldecode($response->header('x-restli-id'));
+        if ($response->status() !== 201 || ! is_string($id) || ! preg_match('/\Aurn:li:comment:\([^\s]{1,200}\)\z/', $id)) {
+            throw new PublishException('LinkedIn did not return a usable comment receipt.', retryable: false);
+        }
+
+        return ['id' => $id, 'url' => 'https://www.linkedin.com/feed/update/'.$rootId.'/'];
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
     }
 
     protected function author(SocialConnection $channel): string

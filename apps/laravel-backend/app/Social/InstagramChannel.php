@@ -9,7 +9,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 
-abstract class InstagramChannel extends OAuthChannel
+abstract class InstagramChannel extends OAuthChannel implements Comments
 {
     public function __construct(private InstagramMedia $media) {}
 
@@ -61,6 +61,33 @@ abstract class InstagramChannel extends OAuthChannel
 
         $result = $this->write($post, fn () => (clone $client)->asForm()->post($this->graph($account.'/media_publish'), ['creation_id' => $container]));
         $id = $this->id($result->json('id'));
+
+        return ['id' => $id, 'url' => $this->permalink($client, $id)];
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        if (! $this->enabled()) {
+            throw new PublishException('Instagram publishing is unavailable in the server configuration.', retryable: false);
+        }
+        if ($post->attachments->isNotEmpty()) {
+            throw new PublishException('Instagram comments support text only.', retryable: false);
+        }
+        // NestJS comments on the published post itself, never on the previous comment.
+        $root = $this->id($rootId);
+        $client = $this->client()->withToken($this->token($post));
+        $result = $this->write($post, fn () => (clone $client)->asForm()->post($this->graph($root.'/comments'), ['message' => $post->content]));
+
+        return ['id' => $this->id($result->json('id')), 'url' => $this->permalink($client, $root)];
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
+    }
+
+    private function permalink(PendingRequest $client, string $id): ?string
+    {
         $link = null;
         try {
             $receipt = (clone $client)->timeout(5)->get($this->graph($id), ['fields' => 'permalink']);
@@ -69,7 +96,7 @@ abstract class InstagramChannel extends OAuthChannel
             // Publication is already confirmed by its ID.
         }
 
-        return ['id' => $id, 'url' => is_string($link) && strlen($link) <= 255 && preg_match('~\Ahttps://(?:www\.)?instagram\.com/~', $link) ? $link : null];
+        return is_string($link) && strlen($link) <= 255 && preg_match('~\Ahttps://(?:www\.)?instagram\.com/~', $link) ? $link : null;
     }
 
     private function container(PendingRequest $client, string $account, array $parameters): string
@@ -86,7 +113,7 @@ abstract class InstagramChannel extends OAuthChannel
         $this->check($response);
         match ($response->json('status_code')) {
             'FINISHED' => null,
-            'IN_PROGRESS' => throw new PublishException('Instagram is still processing the image. Retry the saved post shortly.'),
+            'IN_PROGRESS' => throw new PublishException('Instagram is still processing the image. Retry the saved post shortly.', pending: true),
             'EXPIRED' => $this->expired($key),
             default => throw new PublishException('Instagram could not process the image. Check the image or its configured URL.', retryable: false),
         };

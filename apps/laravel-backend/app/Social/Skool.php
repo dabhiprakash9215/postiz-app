@@ -6,7 +6,7 @@ use App\Models\Post;
 use App\Models\SocialConnection;
 use Illuminate\Support\Facades\Validator;
 
-class Skool extends DirectChannel implements PublishSettings
+class Skool extends DirectChannel implements Comments, PublishSettings
 {
     private const API = 'https://api2.skool.com/';
 
@@ -85,7 +85,8 @@ class Skool extends DirectChannel implements PublishSettings
     public function settings(array $settings): array
     {
         return Validator::make(['settings' => $settings], [
-            'settings.group' => ['required', 'string', 'max:128'],
+            // The group goes into the request path, so only identifier characters.
+            'settings.group' => ['required', 'string', 'max:128', 'regex:/\A[A-Za-z0-9_-]+\z/'],
             'settings.title' => ['required', 'string', 'max:255'],
             'settings.label' => ['nullable', 'string', 'max:128'],
         ])->validate()['settings'] ?? [];
@@ -102,8 +103,7 @@ class Skool extends DirectChannel implements PublishSettings
 
     public function publish(Post $post): array
     {
-        $cookies = json_decode($this->token($post), true) ?: [];
-        $cookieHeader = 'auth_token='.($cookies['auth_token'] ?? '').'; client_id='.($cookies['client_id'] ?? '');
+        $cookieHeader = $this->cookieHeader($post);
         $settings = $post->provider_settings ?? [];
         $group = $settings['group'] ?? '';
 
@@ -120,11 +120,54 @@ class Skool extends DirectChannel implements PublishSettings
 
         $published = $this->write($post, fn () => $this->client()
             ->withHeaders(['Cookie' => $cookieHeader])
-            ->post(self::API."groups/{$group}/posts", $payload))->json();
+            ->post(self::API.'groups/'.rawurlencode($group).'/posts', $payload))->json();
 
         $postId = $published['post']['id'] ?? ($published['id'] ?? null);
         $slug = $published['post']['name'] ?? null;
 
         return $this->receipt($postId, $slug ? "https://www.skool.com/{$group}/{$slug}" : null);
+    }
+
+    public function comment(Post $post, string $rootId, ?string $previousId): array
+    {
+        $cookieHeader = $this->cookieHeader($post);
+        $group = $post->provider_settings['group'] ?? '';
+        if ($group === '') {
+            throw new PublishException('Skool comments require the group of the post.', retryable: false);
+        }
+
+        // NestJS comments on the root post, under the previous comment or the post for the first one.
+        $published = $this->write($post, fn () => $this->client()
+            ->withHeaders(['Cookie' => $cookieHeader])
+            ->post(self::API.'posts?follow=true', [
+                'post_type' => 'comment', 'group_id' => $group, 'root_id' => $rootId, 'parent_id' => $previousId ?? $rootId,
+                'metadata' => ['title' => '', 'content' => $post->content, 'action' => 0],
+            ]))->json();
+
+        $slug = $published['name'] ?? null;
+
+        return $this->receipt($published['id'] ?? null, is_string($slug) && $slug !== '' ? "https://www.skool.com/{$group}/{$slug}" : null);
+    }
+
+    public function commentAttachmentLimit(): int
+    {
+        return 0;
+    }
+
+    protected function receipt(mixed $id, mixed $url): array
+    {
+        if ((! is_string($id) && ! is_int($id)) || trim((string) $id) === '' || strlen((string) $id) > 255) {
+            throw new PublishException('Skool did not return a usable post receipt.', retryable: false);
+        }
+        $link = is_string($url) && strlen($url) <= 255 && str_starts_with($url, 'https://') && filter_var($url, FILTER_VALIDATE_URL);
+
+        return ['id' => (string) $id, 'url' => $link ? $url : null];
+    }
+
+    private function cookieHeader(Post $post): string
+    {
+        $cookies = json_decode($this->token($post), true) ?: [];
+
+        return 'auth_token='.($cookies['auth_token'] ?? '').'; client_id='.($cookies['client_id'] ?? '');
     }
 }
