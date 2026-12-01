@@ -15,6 +15,7 @@ class DirectChannels
         'pinterest' => Pinterest::class, 'tumblr' => Tumblr::class,
         'youtube' => Youtube::class,
         'tiktok' => TikTok::class,
+        'tiktok-business' => TikTokBusiness::class,
         'lemmy' => Lemmy::class, 'moltbook' => Moltbook::class,
         'twitch' => Twitch::class, 'kick' => Kick::class,
         'vk' => Vk::class,

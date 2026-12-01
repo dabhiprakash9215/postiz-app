@@ -31,14 +31,14 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: 4200,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8093',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
       '/uploads': {
-        target: 'http://127.0.0.1:8093',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

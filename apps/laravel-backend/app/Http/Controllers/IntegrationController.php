@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
+use App\Models\Organization;
 use App\Models\SocialConnection;
 use App\Policies\MembershipPolicy;
 use App\Social\MarkdownPublisher;
@@ -17,6 +19,7 @@ use App\Social\Mastodon;
 use App\Social\PublishException;
 use App\Social\Threads;
 use App\Social\TikTok;
+use App\Social\TikTokBusiness;
 use App\Social\Whop;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
@@ -24,6 +27,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
@@ -62,7 +66,7 @@ class IntegrationController
 
     public function index(Request $request): JsonResponse
     {
-        $integrations = $this->available($request)->orderBy('created_at')->get();
+        $integrations = $this->available($request)->with('customer')->orderBy('created_at')->get();
 
         return response()->json(['integrations' => $integrations->map(fn (SocialConnection $channel) => $this->channel($channel))]);
     }
@@ -77,24 +81,32 @@ class IntegrationController
         ]));
     }
 
-    public function providerFunction(Request $request, Pinterest $pinterest, Whop $whop): JsonResponse
+    public function providerFunction(Request $request, Pinterest $pinterest, Whop $whop, TikTokBusiness $tiktokBusiness): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'in:boards,companies,experiences'], 'id' => ['required', 'uuid'],
+            'name' => ['required', 'in:boards,companies,experiences,musicSearch,locationSearch'], 'id' => ['required', 'uuid'],
             'data.id' => ['required_if:name,experiences', 'nullable', 'string', 'regex:/\Abiz_[a-zA-Z0-9_-]{1,120}\z/'],
+            'data.genre' => ['nullable', 'string', 'max:64'],
+            'data.q' => ['nullable', 'string', 'max:120'],
         ]);
-        $provider = $data['name'] === 'boards' ? 'pinterest' : 'whop';
+        $provider = match ($data['name']) {
+            'boards' => 'pinterest',
+            'musicSearch', 'locationSearch' => 'tiktok-business',
+            default => 'whop',
+        };
         $channel = $this->available($request)->where('provider', $provider)->where('disabled', false)->findOrFail($data['id']);
         try {
             $items = match ($data['name']) {
                 'boards' => $pinterest->boards($channel),
                 'companies' => $whop->companies($channel),
                 'experiences' => $whop->experiences($channel, $data['data']['id']),
+                'musicSearch' => $tiktokBusiness->musicSearch($channel, $data['data']['genre'] ?? null),
+                'locationSearch' => $tiktokBusiness->locationSearch($channel, (string) ($data['data']['q'] ?? '')),
             };
 
             return response()->json($items)->header('Cache-Control', 'private, no-store');
         } catch (ConnectionException) {
-            return response()->json(['message' => 'Could not reach '.($provider === 'pinterest' ? 'Pinterest' : 'Whop').'. Try again later.'], 502);
+            return response()->json(['message' => 'Could not reach '.$channel->provider.'. Try again later.'], 502);
         } catch (PublishException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
@@ -102,9 +114,307 @@ class IntegrationController
 
     public function show(Request $request, string $id): JsonResponse
     {
-        $channel = $this->available($request)->findOrFail($id);
+        $channel = $this->available($request)->with('customer')->findOrFail($id);
 
         return response()->json($this->channel($channel));
+    }
+
+    public function customers(Request $request): JsonResponse
+    {
+        $organization = $request->attributes->get('organization')->id;
+        $customers = Customer::query()->where('organization_id', $organization)->orderBy('name')->get();
+
+        return response()->json($customers->map(static fn (Customer $customer) => [
+            'id' => $customer->id,
+            'name' => $customer->name,
+        ])->values()->all());
+    }
+
+    public function updateCustomerName(Request $request, string $id): JsonResponse
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $organization = $request->attributes->get('organization')->id;
+        $customer = Customer::query()->where('organization_id', $organization)->findOrFail($id);
+        $data = $request->validate(['name' => ['required', 'string', 'max:255']]);
+        $customer->update(['name' => trim($data['name'])]);
+
+        return response()->json(['id' => $customer->id, 'name' => $customer->name]);
+    }
+
+    public function updateGroup(Request $request, string $id): JsonResponse
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $channel = $this->connections($request)->findOrFail($id);
+        $data = $request->validate(['group' => ['nullable', 'string', 'max:120']]);
+        $channel->update(['group_name' => $data['group'] ?: null]);
+
+        return response()->json($this->channel($channel->fresh('customer')));
+    }
+
+    public function updateOnCustomerName(Request $request, string $id): JsonResponse
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $organization = $request->attributes->get('organization')->id;
+        $channel = $this->connections($request)->findOrFail($id);
+        $data = $request->validate(['name' => ['nullable', 'string', 'max:255']]);
+        $name = trim((string) ($data['name'] ?? ''));
+
+        if ($name === '') {
+            $channel->update(['customer_id' => null]);
+        } else {
+            $customer = Customer::query()->firstOrCreate([
+                'organization_id' => $organization,
+                'name' => $name,
+            ]);
+            $channel->update(['customer_id' => $customer->id]);
+        }
+
+        return response()->json($this->channel($channel->fresh('customer')));
+    }
+
+    public function updateCustomName(Request $request, string $id): JsonResponse
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $channel = $this->connections($request)->findOrFail($id);
+        $data = $request->validate(['name' => ['nullable', 'string', 'max:255']]);
+        $channel->update(['custom_name' => filled($data['name'] ?? null) ? trim((string) $data['name']) : null]);
+
+        return response()->json($this->channel($channel->fresh('customer')));
+    }
+
+    public function updateNickname(Request $request, string $id): JsonResponse
+    {
+        return $this->updateCustomName($request, $id);
+    }
+
+    public function updateSettings(Request $request, string $id): JsonResponse
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $channel = $this->connections($request)->findOrFail($id);
+        $data = $request->validate(['additionalSettings' => ['required', 'string', 'max:10000']]);
+        $decoded = json_decode($data['additionalSettings'], true);
+        abort_unless(is_array($decoded), 422, 'additionalSettings must be a JSON array.');
+        $channel->update(['additional_settings' => $decoded]);
+
+        return response()->json($this->channel($channel->fresh('customer')));
+    }
+
+    public function updateTime(Request $request, string $id): JsonResponse
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $channel = $this->connections($request)->findOrFail($id);
+        $data = $request->validate([
+            'time' => ['required', 'array', 'max:48'],
+            'time.*.time' => ['required', 'integer', 'min:0', 'max:1439'],
+        ]);
+        $channel->update(['posting_times' => array_values($data['time'])]);
+
+        return response()->json($this->channel($channel->fresh('customer')));
+    }
+
+    public function disable(Request $request): JsonResponse
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $data = $request->validate(['id' => ['required', 'uuid']]);
+        $channel = $this->connections($request)->findOrFail($data['id']);
+        $channel->update(['disabled' => true]);
+
+        return response()->json(['id' => $channel->id, 'disabled' => true]);
+    }
+
+    public function enable(Request $request): JsonResponse
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $data = $request->validate(['id' => ['required', 'uuid']]);
+        $channel = $this->connections($request)->findOrFail($data['id']);
+        $channel->update(['disabled' => false]);
+
+        return response()->json(['id' => $channel->id, 'disabled' => false]);
+    }
+
+    public function mentions(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'id' => ['required', 'uuid'],
+            'query' => ['required', 'string', 'min:1', 'max:120'],
+        ]);
+        $channel = $this->available($request)->findOrFail($data['id']);
+        $q = ltrim(trim($data['query']), '@');
+        if ($q === '' || ! $channel->access_token) {
+            return response()->json([]);
+        }
+
+        try {
+            if ($channel->provider === 'bluesky') {
+                $res = Http::acceptJson()->connectTimeout(4)->timeout(10)
+                    ->get('https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead', ['q' => $q, 'limit' => 10]);
+
+                return response()->json(collect($res->json('actors', []))->map(static fn (array $actor) => [
+                    'id' => $actor['did'] ?? $actor['handle'],
+                    'label' => $actor['displayName'] ?? $actor['handle'],
+                    'username' => '@'.($actor['handle'] ?? ''),
+                    'image' => $actor['avatar'] ?? '',
+                ])->values()->all());
+            }
+
+            if ($channel->provider === 'x') {
+                $res = Http::withToken((string) $channel->access_token)->acceptJson()->connectTimeout(4)->timeout(10)
+                    ->get('https://api.x.com/2/users/by/username/'.rawurlencode($q), ['user.fields' => 'profile_image_url']);
+                $u = $res->json('data');
+
+                return response()->json(is_array($u) ? [[
+                    'id' => $u['id'] ?? '',
+                    'label' => $u['name'] ?? $q,
+                    'username' => '@'.($u['username'] ?? $q),
+                    'image' => $u['profile_image_url'] ?? '',
+                ]] : []);
+            }
+        } catch (ConnectionException) {
+            return response()->json([]);
+        }
+
+        return response()->json([]);
+    }
+
+    public function telegramUpdates(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'word' => ['required', 'string', 'min:1', 'max:255'],
+            'id' => ['nullable', 'uuid'],
+        ]);
+        $token = config('postiz.telegram_bot_token');
+        if (! empty($data['id'])) {
+            $channel = $this->connections($request)->where('provider', 'telegram')->find($data['id']);
+            if ($channel?->access_token) {
+                $token = $channel->access_token;
+            }
+        }
+        abort_unless(filled($token), 422, 'Telegram bot token is not configured.');
+
+        try {
+            $res = Http::acceptJson()->connectTimeout(4)->timeout(10)
+                ->get('https://api.telegram.org/bot'.$token.'/getUpdates');
+        } catch (ConnectionException) {
+            return response()->json(['chats' => []]);
+        }
+
+        $needle = mb_strtolower(trim($data['word']));
+        $chats = collect($res->json('result', []))
+            ->map(static function (array $update): ?array {
+                $chat = $update['message']['chat'] ?? $update['channel_post']['chat'] ?? $update['my_chat_member']['chat'] ?? null;
+
+                return is_array($chat) && isset($chat['id']) ? $chat : null;
+            })
+            ->filter()
+            ->unique('id')
+            ->filter(static function (array $chat) use ($needle): bool {
+                $haystack = mb_strtolower(($chat['title'] ?? '').' '.($chat['username'] ?? '').' '.($chat['id'] ?? ''));
+
+                return str_contains($haystack, $needle);
+            })
+            ->map(static fn (array $chat) => [
+                'id' => (string) $chat['id'],
+                'title' => $chat['title'] ?? $chat['username'] ?? (string) $chat['id'],
+                'type' => $chat['type'] ?? 'group',
+            ])
+            ->values()
+            ->all();
+
+        return response()->json(['chats' => $chats]);
+    }
+
+    public function moltbookRegister(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['required', 'string', 'max:1000'],
+        ]);
+        try {
+            $res = Http::acceptJson()->connectTimeout(5)->timeout(15)
+                ->post('https://www.moltbook.com/api/v1/agents/register', $data);
+        } catch (ConnectionException) {
+            return response()->json(['error' => 'Could not reach Moltbook.'], 502);
+        }
+        $agent = $res->json('agent', $res->json());
+
+        return response()->json([
+            'apiKey' => $agent['api_key'] ?? null,
+            'claimUrl' => $agent['claim_url'] ?? null,
+            'verificationCode' => $agent['verification_code'] ?? null,
+        ], $res->successful() ? 200 : 502);
+    }
+
+    public function moltbookStatus(Request $request): JsonResponse
+    {
+        $data = $request->validate(['apiKey' => ['required', 'string', 'max:512']]);
+        try {
+            $res = Http::withToken($data['apiKey'])->acceptJson()->connectTimeout(5)->timeout(15)
+                ->get('https://www.moltbook.com/api/v1/agents/status');
+        } catch (ConnectionException) {
+            return response()->json(['claimed' => false]);
+        }
+
+        return response()->json(['claimed' => $res->json('status') === 'claimed']);
+    }
+
+    public function getConnectLink(string $token): JsonResponse
+    {
+        $payload = Cache::get('postiz:connect-link:'.$token);
+        abort_unless(is_array($payload) && ! empty($payload['organization_id']), 404, 'Connection link expired');
+
+        return response()->json([
+            'valid' => true,
+            'provider' => $payload['provider'] ?? null,
+            'organizationName' => Organization::query()->find($payload['organization_id'])?->name,
+        ]);
+    }
+
+    public function startConnectLink(string $token, DirectChannels $directChannels): JsonResponse
+    {
+        $payload = Cache::get('postiz:connect-link:'.$token);
+        abort_unless(is_array($payload) && ! empty($payload['organization_id']), 404, 'This connection link expired, please ask for a new one');
+        $provider = $payload['provider'] ?? null;
+        $channel = is_string($provider) ? $directChannels->find($provider) : null;
+        abort_unless($channel instanceof OAuthChannel && $channel->enabled(), 400, 'Provider unavailable');
+
+        $state = bin2hex(random_bytes(32));
+        Cache::put($this->directKey($provider, $state), [
+            'user_id' => $payload['user_id'] ?? null,
+            'organization_id' => $payload['organization_id'],
+        ], now()->addMinutes(10));
+
+        return response()->json(['url' => $channel->authorizationUrl($state), 'state' => $state]);
+    }
+
+    public function extensionRefresh(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'jwt' => ['required', 'string', 'max:4096'],
+            'cookies' => ['required', 'string', 'max:65535'],
+        ]);
+        $secret = (string) config('postiz.jwt_secret');
+        $parts = explode('.', $data['jwt']);
+        abort_unless(count($parts) === 3 && $secret !== '', 401, 'Invalid token');
+
+        $sig = rtrim(strtr(base64_encode(hash_hmac('sha256', $parts[0].'.'.$parts[1], $secret, true)), '+/', '-_'), '=');
+        abort_unless(hash_equals($sig, $parts[2]), 401, 'Invalid token');
+        $payload = json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true);
+        abort_unless(
+            is_array($payload) && ! empty($payload['integrationId']) && ! empty($payload['organizationId'])
+            && ! isset($payload['timeLimit']) && ! isset($payload['expires']),
+            400,
+            'Invalid token payload'
+        );
+
+        $connection = SocialConnection::query()
+            ->where('organization_id', $payload['organizationId'])
+            ->findOrFail($payload['integrationId']);
+        $connection->update([
+            'additional_settings' => ['cookies' => base64_decode($data['cookies'], true) ?: $data['cookies']],
+            'refresh_needed' => false,
+        ]);
+
+        return response()->json(['success' => true]);
     }
 
     public function begin(Request $request): JsonResponse
@@ -375,16 +685,26 @@ class IntegrationController
         $bluesky = $channel->provider === 'bluesky';
         $direct = app(DirectChannels::class)->find($channel->provider);
 
+        $analyticsProviders = [
+            'bluesky', 'facebook', 'instagram', 'instagram-standalone', 'threads',
+            'linkedin-page', 'pinterest', 'youtube', 'gmb', 'tiktok-business', 'tiktok', 'x',
+        ];
+
         return [
             'id' => $channel->id,
             'internalId' => $channel->account_id,
-            'name' => $channel->handle,
+            'name' => $channel->custom_name ?: $channel->handle,
             'originalName' => $channel->handle,
-            'display' => $channel->handle,
+            'customName' => $channel->custom_name,
+            'display' => $channel->custom_name ?: $channel->handle,
+            'group' => $channel->group_name,
+            'customer' => $channel->relationLoaded('customer') && $channel->customer
+                ? ['id' => $channel->customer->id, 'name' => $channel->customer->name]
+                : null,
             'identifier' => $channel->provider,
             'providerIdentifier' => $channel->provider,
-            'analyticsSupported' => $bluesky,
-            'picture' => '/no-picture.jpg',
+            'analyticsSupported' => in_array($channel->provider, $analyticsProviders, true),
+            'picture' => $channel->provider_data['profile_image'] ?? '/no-picture.jpg',
             'editor' => $direct instanceof MarkdownPublisher ? 'markdown' : 'normal',
             'disabled' => $channel->disabled,
             'inBetweenSteps' => false,
@@ -397,8 +717,8 @@ class IntegrationController
             'allowsAttachments' => $direct?->supportsAttachments() !== false,
             'stripLinks' => false,
             'type' => 'social',
-            'time' => [],
-            'additionalSettings' => '[]',
+            'time' => $channel->posting_times ?? [],
+            'additionalSettings' => json_encode($channel->additional_settings ?? []),
         ];
     }
 }

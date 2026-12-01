@@ -39,6 +39,8 @@ return [
     'youtube_client_secret' => env('YOUTUBE_CLIENT_SECRET'),
     'tiktok_client_id' => env('TIKTOK_CLIENT_ID'),
     'tiktok_client_secret' => env('TIKTOK_CLIENT_SECRET'),
+    'tiktok_business_client_id' => env('TIKTOK_BUSINESS_CLIENT_ID'),
+    'tiktok_business_client_secret' => env('TIKTOK_BUSINESS_CLIENT_SECRET'),
     'lemmy_instance_urls' => env('LEMMY_INSTANCE_URLS', ''),
     'twitch_client_id' => env('TWITCH_CLIENT_ID'),
     'twitch_client_secret' => env('TWITCH_CLIENT_SECRET'),
@@ -90,5 +92,10 @@ return [
     // Monthly allowances per organization (calendar month, UTC). Empty means
     // unmetered, like an install without billing.
     'ai_video_credits' => env('POSTIZ_AI_VIDEO_CREDITS'),
+    'ai_image_credits' => env('POSTIZ_AI_IMAGE_CREDITS'),
     'clipping_minutes' => env('POSTIZ_CLIPPING_MINUTES'),
+    'shortlink_domain' => env('SHORTLINK_DOMAIN', 'empty'),
+    'cloudflare_bucket_url' => env('CLOUDFLARE_BUCKET_URL'),
+    'stripe_secret_key' => env('STRIPE_SECRET_KEY'),
+    'stripe_webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
 ];

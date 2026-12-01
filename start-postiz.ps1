@@ -1,129 +1,112 @@
 param(
-    [switch]$Watch,
-    [switch]$Rebuild,
-    [string]$NodePath
+    [switch]$Rebuild
 )
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$envFile = Join-Path $root '.env'
-if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) {
-    throw "Missing .env file in $root"
-}
+$laravelBackend = Join-Path $root 'apps\laravel-backend'
+$laravelOrchestrator = Join-Path $root 'apps\laravel-orchestrator'
+$reactFrontend = Join-Path $root 'apps\react-frontend'
+$logDirectory = Join-Path $laravelBackend 'storage\logs'
 
-if (-not $NodePath) {
-    $localNode = Join-Path $env:LOCALAPPDATA 'nvm\v20.20.2\node.exe'
-    $NodePath = if (Test-Path -LiteralPath $localNode) {
-        $localNode
-    } else {
-        (Get-Command node.exe -ErrorAction Stop).Source
-    }
-}
-$NodePath = (Get-Command $NodePath -ErrorAction Stop).Source
-$env:PATH = "$(Split-Path -Parent $NodePath);$env:PATH"
-if (-not $env:NODE_OPTIONS) {
-    $env:NODE_OPTIONS = '--max-old-space-size=4096'
-}
-
-function Invoke-Node {
-    & $NodePath @args
-    if ($LASTEXITCODE -ne 0) {
-        throw "Node command failed with exit code $LASTEXITCODE."
+foreach ($required in @(
+    (Join-Path $laravelBackend '.env'),
+    (Join-Path $laravelBackend 'vendor\autoload.php'),
+    (Join-Path $laravelOrchestrator '.env'),
+    (Join-Path $laravelOrchestrator 'vendor\autoload.php'),
+    (Join-Path $reactFrontend 'package.json')
+)) {
+    if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
+        throw "Missing required file: $required"
     }
 }
 
-function Start-PostizApp($Name, $Directory, $Port, $Entry, $HealthPath) {
-    $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-    if ($listener) {
-        Write-Host "$Name already has a listener on port $Port."
-    } else {
-        $logBase = Join-Path $logDirectory $Name
-        $process = Start-Process -FilePath $NodePath -WorkingDirectory $Directory -ArgumentList $Entry -RedirectStandardOutput "$logBase.out.log" -RedirectStandardError "$logBase.err.log" -WindowStyle Hidden -PassThru
-        Write-Host "Starting $Name on port $Port. Logs are in $logDirectory."
-    }
+$php = if (Test-Path -LiteralPath 'D:\xampp\php\php.exe') {
+    'D:\xampp\php\php.exe'
+} else {
+    (Get-Command php.exe -ErrorAction Stop).Source
+}
+$npm = (Get-Command npm.cmd -ErrorAction Stop).Source
 
-    $url = "http://localhost:$Port$HealthPath"
-    $deadline = (Get-Date).AddMinutes(5)
+New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+
+function Wait-Http($Name, $Url, $Process = $null, $LogBase = '') {
+    $deadline = (Get-Date).AddMinutes(2)
     do {
-        if ($process -and $process.HasExited) {
-            throw "$Name exited during startup. See $logBase.err.log and $logBase.out.log."
+        if ($Process -and $Process.HasExited) {
+            throw "$Name exited during startup. Check $LogBase.err.log and $LogBase.out.log."
         }
         try {
-            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
+            $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 5
             if ($response.StatusCode -eq 200) {
                 return
             }
         } catch {
-            Start-Sleep -Seconds 2
+            Start-Sleep -Seconds 1
         }
     } while ((Get-Date) -lt $deadline)
 
-    throw "$Name did not pass its HTTP check at $url. Check port $Port and the logs in $logDirectory."
+    throw "$Name did not pass HTTP check at $Url."
 }
-
-$logDirectory = Join-Path $root 'node_modules\.postiz-logs'
-$nest = Join-Path $root 'node_modules\@nestjs\cli\bin\nest.js'
-$prisma = Join-Path $root 'node_modules\prisma\build\index.js'
-$next = Join-Path $root 'node_modules\next\dist\bin\next'
-$dotenv = Join-Path $root 'node_modules\dotenv-cli\cli.js'
-$devEnvironment = '"{0}" -e "{1}" -- "{2}"' -f $dotenv, $envFile, $NodePath
-foreach ($tool in @($nest, $prisma, $next, $dotenv)) {
-    if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) {
-        throw "Missing $tool. Install the workspace dependencies first."
-    }
-}
-New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 
 & "$root\start-services.ps1"
-$schema = Join-Path $root 'libraries\nestjs-libraries\src\database\prisma\schema.prisma'
-Push-Location $root
+
+Write-Host 'Applying Laravel migrations...'
+Push-Location $laravelBackend
 try {
-    Invoke-Node "--env-file=$envFile" $prisma db push --schema $schema --skip-generate
-    $clientSchema = Join-Path $root 'node_modules\.prisma\client\schema.prisma'
-    $clientEngine = Join-Path $root 'node_modules\.prisma\client\query_engine-windows.dll.node'
-    if (
-        -not (Test-Path -LiteralPath $clientEngine) -or
-        -not (Test-Path -LiteralPath $clientSchema) -or
-        ((Get-Content -LiteralPath $clientSchema -Raw) -replace "\r\n", "`n") -cne
-        ((Get-Content -LiteralPath $schema -Raw) -replace "\r\n", "`n")
-    ) {
-        Invoke-Node "--env-file=$envFile" $prisma generate --schema $schema
+    & $php artisan migrate --force
+    if ($LASTEXITCODE -ne 0) {
+        throw "Laravel migration failed with exit code $LASTEXITCODE."
     }
 } finally {
     Pop-Location
 }
 
-foreach ($app in @(
-    @{ Name = 'backend'; Port = 3000; Health = '/auth/can-register' },
-    @{ Name = 'orchestrator'; Port = 3002; Health = '/health/status' }
-)) {
-    $name = $app.Name
-    $directory = Join-Path $root "apps\$name"
-    $main = Join-Path $directory "dist\apps\$name\src\main.js"
-    if ($Rebuild -or (-not $Watch -and -not (Test-Path -LiteralPath $main))) {
-        Push-Location $directory
-        try {
-            Write-Host "Building $name..."
-            Invoke-Node $nest build
-            if (-not (Test-Path -LiteralPath $main)) {
-                throw "Build did not produce $main."
-            }
-        } finally {
-            Pop-Location
+if ($Rebuild) {
+    Write-Host 'Building React frontend...'
+    Push-Location $reactFrontend
+    try {
+        & $npm run build
+        if ($LASTEXITCODE -ne 0) {
+            throw "Frontend build failed with exit code $LASTEXITCODE."
         }
+    } finally {
+        Pop-Location
     }
-    $entry = if ($Watch) {
-        '{0} "{1}" start --watch --entryFile=./apps/{2}/src/main' -f $devEnvironment, $nest, $name
-    } else {
-        '"--env-file={0}" --experimental-require-module "{1}"' -f $envFile, $main
-    }
-    Start-PostizApp $name $directory $app.Port $entry $app.Health
 }
 
-Start-PostizApp 'frontend' "$root\apps\frontend" 4200 ('{0} "{1}" dev -p 4200' -f $devEnvironment, $next) '/auth'
+$backendProc = $null
+if (-not (Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue)) {
+    $backendLog = Join-Path $logDirectory 'laravel-backend'
+    $backendProc = Start-Process -FilePath $php -WorkingDirectory $laravelBackend -ArgumentList 'artisan', 'serve', '--host=127.0.0.1', '--port=8000' -RedirectStandardOutput "$backendLog.out.log" -RedirectStandardError "$backendLog.err.log" -WindowStyle Hidden -PassThru
+    Write-Host 'Starting Laravel backend on port 8000...'
+} else {
+    Write-Host 'Laravel backend is already listening on port 8000.'
+}
+Wait-Http 'laravel-backend' 'http://127.0.0.1:8000/api/health' $backendProc (Join-Path $logDirectory 'laravel-backend')
 
-Write-Host 'Postiz is ready.' -ForegroundColor Green
+$orchestratorRunning = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe' OR Name = 'pwsh.exe'" |
+    Where-Object { $_.CommandLine -and $_.CommandLine -like "*$laravelOrchestrator*schedule:run*" }
+if (-not $orchestratorRunning) {
+    $orchLog = Join-Path $logDirectory 'laravel-orchestrator'
+    $loopScript = "Set-Location '$laravelOrchestrator'; while (`$true) { & '$php' artisan schedule:run; Start-Sleep -Seconds 60 }"
+    Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', $loopScript -RedirectStandardOutput "$orchLog.out.log" -RedirectStandardError "$orchLog.err.log" | Out-Null
+    Write-Host 'Starting Laravel orchestrator cron loop (60s)...'
+} else {
+    Write-Host 'Laravel orchestrator cron loop is already running.'
+}
+
+$frontendProc = $null
+if (-not (Get-NetTCPConnection -LocalPort 4200 -State Listen -ErrorAction SilentlyContinue)) {
+    $frontendLog = Join-Path $logDirectory 'react-frontend'
+    $frontendProc = Start-Process -FilePath $npm -WorkingDirectory $reactFrontend -ArgumentList 'run', 'dev', '--', '--host', '127.0.0.1', '--port', '4200' -RedirectStandardOutput "$frontendLog.out.log" -RedirectStandardError "$frontendLog.err.log" -WindowStyle Hidden -PassThru
+    Write-Host 'Starting React frontend on port 4200...'
+} else {
+    Write-Host 'React frontend is already listening on port 4200.'
+}
+Wait-Http 'react-frontend' 'http://127.0.0.1:4200/auth/login' $frontendProc (Join-Path $logDirectory 'react-frontend')
+
+Write-Host 'Postiz (Laravel + React) is ready.' -ForegroundColor Green
 Write-Host '  Frontend:      http://localhost:4200'
-Write-Host '  Backend API:   http://localhost:3000/docs'
-Write-Host '  Orchestrator:  http://localhost:3002/health/status'
-Write-Host '  Temporal UI:   http://localhost:8233'
+Write-Host '  Laravel API:   http://localhost:8000/api/health'
+Write-Host '  Orchestrator:  apps/laravel-orchestrator (60s schedule:run loop)'

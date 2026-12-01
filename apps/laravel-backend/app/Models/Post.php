@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 
@@ -33,6 +34,11 @@ class Post extends Model
     ];
 
     protected $dateFormat = 'Y-m-d H:i:s.v';
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
 
     public function connection(): BelongsTo
     {
@@ -89,5 +95,15 @@ class Post extends Model
     public function attachments(): BelongsToMany
     {
         return $this->belongsToMany(Media::class, 'post_media')->withPivot('position', 'alt')->orderByPivot('position');
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class, 'post_tag');
+    }
+
+    public function reviewComments(): HasMany
+    {
+        return $this->hasMany(PostComment::class, 'post_id')->orderBy('created_at');
     }
 }

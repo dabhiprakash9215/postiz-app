@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Media;
+use App\Models\OrchestratorJob;
 use App\Models\Post;
+use App\Models\PostComment;
 use App\Models\ScheduledPublishJob;
 use App\Models\SocialConnection;
+use App\Models\Tag;
 use App\Orchestration\Workflows;
 use App\Social\DirectChannels;
 use App\Social\MarkdownContent;
@@ -58,15 +61,25 @@ class PostController
             'date' => ['nullable', 'date'],
             'posts.*.date' => ['nullable', 'date'],
             'inter' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'tags' => ['nullable', 'array', 'max:20'],
+            'tags.*.value' => ['required_with:tags', 'uuid'],
         ]);
         $publishNow = $data['type'] === 'now';
         foreach ($entries as $item) {
             abort_if($item[2] === '' && $item[3] === [], 422, 'Add text or an image before saving.');
         }
 
+        $tagIds = [];
+        if (! empty($data['tags'])) {
+            $requestedTagIds = array_values(array_unique(array_column($data['tags'], 'value')));
+            $tagIds = Tag::query()->where('organization_id', $request->attributes->get('organization')->id)
+                ->whereKey($requestedTagIds)->pluck('id')->all();
+            abort_unless(count($tagIds) === count($requestedTagIds), 422, 'Use tags from this organization.');
+        }
+
         $single = count($entries) === 1;
         $batchId = $single ? null : (string) Str::uuid();
-        $saved = DB::transaction(function () use ($request, $entries, $data, $publishNow, $publication, $scheduler, $batchId): array {
+        $saved = DB::transaction(function () use ($request, $entries, $data, $publishNow, $publication, $scheduler, $batchId, $tagIds): array {
             $organization = $request->attributes->get('organization')->id;
             $results = [];
             $sharedBatch = $batchId;
@@ -137,6 +150,9 @@ class PostController
                         'interval_in_days' => ($data['inter'] ?? 0) ?: null,
                     ])->save();
                     $post->attachments()->sync($images);
+                    if (array_key_exists('tags', $data)) {
+                        $post->tags()->sync($tagIds);
+                    }
                     $this->saveComments($post, $comments);
                 }
 
@@ -224,7 +240,7 @@ class PostController
     public function calendar(Request $request): JsonResponse
     {
         $dates = $request->validate(['startDate' => ['required', 'date'], 'endDate' => ['required', 'date', 'after_or_equal:startDate']]);
-        $query = $this->posts($request)->with('connection')->whereBetween('publish_date', [
+        $query = $this->posts($request)->with(['connection', 'tags'])->whereBetween('publish_date', [
             Carbon::parse($dates['startDate'], 'UTC')->utc(), Carbon::parse($dates['endDate'], 'UTC')->utc(),
         ]);
 
@@ -239,7 +255,7 @@ class PostController
         ]);
         $page = $data['page'] ?? 0;
         $limit = $data['limit'] ?? 20;
-        $query = $this->posts($request)->with('connection');
+        $query = $this->posts($request)->with(['connection', 'tags']);
         $state = $data['state'] ?? 'all';
         if ($state === 'scheduled') {
             $query->whereIn('state', ['QUEUE', 'PUBLISHING']);
@@ -560,13 +576,39 @@ class PostController
             'id' => $post->id, 'group' => $post->group_key, 'content' => $content,
             'publishDate' => $post->publish_date->toISOString(), 'actualDate' => $post->published_at?->toISOString(),
             'state' => $post->state === 'PUBLISHING' ? 'QUEUE' : $post->state,
-            'releaseId' => $post->release_id, 'releaseURL' => $post->release_url, 'tags' => [],
+            'releaseId' => $post->release_id, 'releaseURL' => $post->release_url,
+            'tags' => $post->relationLoaded('tags')
+                ? $post->tags->map(static fn (Tag $tag) => ['tag' => ['id' => $tag->id, 'name' => $tag->name, 'color' => $tag->color]])->values()->all()
+                : [],
             'error' => $post->last_error,
             'integration' => [
                 'id' => $post->social_connection_id, 'providerIdentifier' => $post->connection->provider,
                 'name' => $post->connection->handle, 'picture' => '/no-picture.jpg',
             ],
         ];
+    }
+
+    public function shouldShortlink(Request $request): JsonResponse
+    {
+        $domain = (string) config('postiz.shortlink_domain', 'empty');
+        if ($domain === '' || $domain === 'empty') {
+            return response()->json(['ask' => false]);
+        }
+        $data = $request->validate([
+            'messages' => ['required', 'array', 'max:50'],
+            'messages.*' => ['nullable', 'string', 'max:15000'],
+        ]);
+        $merged = implode(' ', array_filter($data['messages'], 'is_string'));
+        if (! preg_match_all('/https?:\/\/(?:www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b(?:[-a-zA-Z0-9()@:%_+.~#?&\/=]*)/', $merged, $matches)) {
+            return response()->json(['ask' => false]);
+        }
+        foreach ($matches[0] as $url) {
+            if (! str_contains($url, $domain)) {
+                return response()->json(['ask' => true]);
+            }
+        }
+
+        return response()->json(['ask' => false]);
     }
 
     private function editor(Request $request, Post $post): JsonResponse
@@ -589,7 +631,7 @@ class PostController
 
     private function groupPayload(Request $request, Post $post): array
     {
-        $post->load('connection');
+        $post->load(['connection', 'tags']);
         $entries = [];
         foreach ([$post, ...$post->comments()] as $value) {
             $value->setRelation('connection', $post->connection)->load('attachments');
@@ -613,7 +655,179 @@ class PostController
         return [
             'group' => $post->group_key, 'posts' => $entries,
             'integration' => $post->social_connection_id, 'integrationPicture' => '/no-picture.jpg', 'settings' => (object) $settings,
+            'comments' => $post->reviewComments()->with('user:id,email,name')->get()->map(static fn (PostComment $comment) => [
+                'id' => $comment->id,
+                'content' => $comment->content,
+                'resolved' => $comment->resolved,
+                'parentCommentId' => $comment->parent_comment_id,
+                'createdAt' => $comment->created_at?->toISOString(),
+                'user' => ['id' => $comment->user?->id, 'email' => $comment->user?->email, 'name' => $comment->user?->name],
+            ])->values()->all(),
         ];
+    }
+
+    public function findSlot(Request $request, ?string $id = null): JsonResponse
+    {
+        $organization = $request->attributes->get('organization')->id;
+        $connection = $id
+            ? SocialConnection::query()->where('organization_id', $organization)->findOrFail($id)
+            : null;
+        $times = collect($connection?->posting_times ?? [])->pluck('time')->filter(static fn ($value) => is_numeric($value))->map('intval')->sort()->values();
+        if ($times->isEmpty()) {
+            $times = collect([540, 840, 1140]); // 09:00, 14:00, 19:00 UTC
+        }
+
+        $taken = Post::query()
+            ->where('organization_id', $organization)
+            ->when($connection, fn (Builder $query) => $query->where('social_connection_id', $connection->id))
+            ->whereIn('state', ['QUEUE', 'PUBLISHING'])
+            ->where('publish_date', '>=', now()->utc())
+            ->pluck('publish_date')
+            ->map(static fn ($dt) => Carbon::parse($dt, 'UTC')->format('Y-m-d H:i'))
+            ->flip()
+            ->all();
+
+        $floor = now()->utc()->addMinutes(5);
+        for ($day = 0; $day < 60; $day++) {
+            $base = now()->utc()->startOfDay()->addDays($day);
+            foreach ($times as $minutes) {
+                $candidate = $base->copy()->addMinutes($minutes);
+                if ($candidate->gt($floor) && ! isset($taken[$candidate->format('Y-m-d H:i')])) {
+                    return response()->json(['date' => $candidate->toISOString()]);
+                }
+            }
+        }
+
+        return response()->json(['date' => $floor->startOfMinute()->toISOString()]);
+    }
+
+    public function separatePosts(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'content' => ['required', 'string', 'max:50000'],
+            'len' => ['required', 'integer', 'min:10', 'max:15000'],
+        ]);
+        $words = preg_split('/\s+/u', trim($data['content'])) ?: [];
+        $chunks = [];
+        $current = '';
+        foreach ($words as $word) {
+            if ($word === '') {
+                continue;
+            }
+            $candidate = $current === '' ? $word : $current.' '.$word;
+            if (mb_strlen($candidate) <= $data['len']) {
+                $current = $candidate;
+            } else {
+                if ($current !== '') {
+                    $chunks[] = $current;
+                }
+                $current = mb_strlen($word) > $data['len'] ? mb_substr($word, 0, $data['len']) : $word;
+            }
+        }
+        if ($current !== '') {
+            $chunks[] = $current;
+        }
+
+        return response()->json(array_map(static fn (string $text) => ['content' => $text, 'image' => []], $chunks));
+    }
+
+    public function createComment(Request $request, string $id): JsonResponse
+    {
+        $organization = $request->attributes->get('organization')->id;
+        $post = Post::query()->where('organization_id', $organization)->findOrFail($id);
+        $data = $request->validate([
+            'content' => ['required', 'string', 'max:5000'],
+            'parentCommentId' => ['nullable', 'uuid'],
+        ]);
+
+        $comment = PostComment::query()->create([
+            'post_id' => $post->id,
+            'organization_id' => $organization,
+            'user_id' => $request->user()->id,
+            'parent_comment_id' => $data['parentCommentId'] ?? null,
+            'content' => $data['content'],
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json([
+            'id' => $comment->id,
+            'postId' => $comment->post_id,
+            'content' => $comment->content,
+            'resolved' => $comment->resolved,
+            'parentCommentId' => $comment->parent_comment_id,
+            'createdAt' => $comment->created_at?->toISOString(),
+        ], 201);
+    }
+
+    public function resolveComment(Request $request, string $commentId): JsonResponse
+    {
+        $organization = $request->attributes->get('organization')->id;
+        $comment = PostComment::query()->where('organization_id', $organization)->findOrFail($commentId);
+        $data = $request->validate(['resolved' => ['required', 'boolean']]);
+        $comment->update(['resolved' => $data['resolved']]);
+
+        return response()->json(['id' => $comment->id, 'resolved' => $comment->resolved]);
+    }
+
+    public function missing(Request $request, string $id): JsonResponse
+    {
+        $post = $this->posts($request)->with('connection')->findOrFail($id);
+        $missing = [];
+        if (trim($post->content) === '' && $post->attachments()->count() === 0) {
+            $missing[] = 'content_or_media';
+        }
+        if ($post->connection && ! $post->connection->canPublish()) {
+            $missing[] = 'connection_credentials';
+        }
+
+        return response()->json(['id' => $post->id, 'missing' => $missing, 'releaseId' => $post->release_id]);
+    }
+
+    public function updateReleaseId(Request $request, string $id): JsonResponse
+    {
+        $post = Post::query()->where('organization_id', $request->attributes->get('organization')->id)->findOrFail($id);
+        $data = $request->validate(['releaseId' => ['required', 'string', 'max:512']]);
+        $post->update(['release_id' => $data['releaseId']]);
+
+        return response()->json(['id' => $post->id, 'releaseId' => $post->release_id]);
+    }
+
+    public function old(Request $request): JsonResponse
+    {
+        $data = $request->validate(['date' => ['nullable', 'date']]);
+        $cutoff = ! empty($data['date']) ? Carbon::parse($data['date'], 'UTC')->utc() : now()->utc();
+        $posts = $this->posts($request)
+            ->with(['connection', 'tags'])
+            ->where('state', 'PUBLISHED')
+            ->where('publish_date', '<=', $cutoff)
+            ->orderByDesc('publish_date')
+            ->limit(50)
+            ->get();
+
+        return response()->json(['posts' => $posts->map(fn (Post $post) => $this->display($post))->values()->all()]);
+    }
+
+    public function debugExport(Request $request, string $group): JsonResponse
+    {
+        abort_unless((bool) $request->user()?->is_super_admin, 403, 'Forbidden');
+        $organization = $request->attributes->get('organization')->id;
+        $posts = Post::query()->where('organization_id', $organization)->where('group_key', $group)
+            ->with(['connection', 'attachments', 'tags', 'reviewComments'])->orderBy('created_at')->get();
+        abort_if($posts->isEmpty(), 404);
+        $jobs = OrchestratorJob::query()->where('organization_id', $organization)
+            ->whereIn('id', $posts->pluck('id')->all())->get();
+
+        return response()->json([
+            'group' => $group,
+            'posts' => $posts->map(static fn (Post $p) => [
+                'id' => $p->id, 'state' => $p->state, 'publishDate' => $p->publish_date?->toISOString(),
+                'publishedAt' => $p->published_at?->toISOString(), 'lastError' => $p->last_error,
+                'releaseId' => $p->release_id, 'releaseURL' => $p->release_url,
+                'provider' => $p->connection?->provider, 'accountId' => $p->connection?->account_id,
+                'attachmentsCount' => $p->attachments->count(), 'commentsCount' => $p->reviewComments->count(),
+            ])->values()->all(),
+            'jobs' => $jobs,
+        ]);
     }
 
 }

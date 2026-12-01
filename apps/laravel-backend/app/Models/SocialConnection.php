@@ -7,6 +7,7 @@ use App\Social\X;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SocialConnection extends Model
 {
@@ -14,15 +15,21 @@ class SocialConnection extends Model
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['app_password', 'access_token', 'refresh_token'];
+    protected $hidden = ['app_password', 'access_token', 'refresh_token', 'additional_settings'];
 
     protected $casts = [
         'app_password' => 'encrypted', 'access_token' => 'encrypted', 'refresh_token' => 'encrypted',
+        'additional_settings' => 'encrypted:array', 'posting_times' => 'array',
         'access_expires_at' => 'datetime', 'publish_blocked_until' => 'datetime', 'disabled' => 'boolean', 'provider_data' => 'array',
         'refresh_needed' => 'boolean', 'in_between_steps' => 'boolean',
     ];
 
     protected $dateFormat = 'Y-m-d H:i:s.v';
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'customer_id');
+    }
 
     public function scopeConnected(Builder $query): void
     {

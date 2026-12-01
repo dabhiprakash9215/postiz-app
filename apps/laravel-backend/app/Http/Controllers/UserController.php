@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Auth\AuthCookies;
 use App\Auth\OrganizationInvites;
 use App\Auth\OrganizationApiKeys;
+use App\Auth\SessionTokens;
 use App\Models\OrganizationMembership;
+use App\Models\Subscription;
+use App\Models\User;
 use App\Policies\MembershipPolicy;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,6 +20,7 @@ class UserController
         $user = $request->user();
         $membership = $request->attributes->get('membership');
         $organization = $membership->organization;
+        $subscription = Subscription::query()->where('organization_id', $organization->id)->first();
 
         return response()->json([
             'id' => $user->id,
@@ -29,13 +33,13 @@ class UserController
             'pictureId' => $user->picture_id,
             'activated' => $user->activated,
             'orgId' => $organization->id,
-            'totalChannels' => 10000,
-            'tier' => 'ULTIMATE',
+            'totalChannels' => $subscription?->total_channels ?? 10000,
+            'tier' => $subscription?->subscription_tier ?? 'ULTIMATE',
             'role' => $membership->role,
-            'isLifetime' => false,
+            'isLifetime' => (bool) ($subscription?->is_lifetime ?? false),
             'admin' => $user->is_super_admin,
             'impersonate' => false,
-            'isTrailing' => false,
+            'isTrailing' => (bool) $organization->is_trailing,
             'allowTrial' => (bool) $organization->allow_trial,
             'streakSince' => $organization->streak_since,
             'publicApi' => MembershipPolicy::mayManageTeam($membership) ? $apiKeys->getOrCreate($organization) : '',
@@ -53,21 +57,32 @@ class UserController
 
     public function organizations(Request $request): Response
     {
-        $memberships = $request->user()->activeMemberships()->with('organization')
+        $memberships = $request->user()->activeMemberships()->with('organization.subscription')
             ->orderBy('created_at')->orderBy('id')->get();
 
-        return response()->json($memberships->map(static fn (OrganizationMembership $membership) => [
-            'id' => $membership->organization_id,
-            'name' => $membership->organization->name,
-            'users' => [[
-                'id' => $membership->id,
-                'userId' => $membership->user_id,
-                'organizationId' => $membership->organization_id,
-                'role' => $membership->role,
-                'disabled' => $membership->disabled,
-            ]],
-            'subscription' => null,
-        ]))->header('Cache-Control', 'no-store');
+        return response()->json($memberships->map(static function (OrganizationMembership $membership): array {
+            $sub = $membership->organization->subscription;
+
+            return [
+                'id' => $membership->organization_id,
+                'name' => $membership->organization->name,
+                'users' => [[
+                    'id' => $membership->id,
+                    'userId' => $membership->user_id,
+                    'organizationId' => $membership->organization_id,
+                    'role' => $membership->role,
+                    'disabled' => $membership->disabled,
+                ]],
+                'subscription' => $sub ? [
+                    'id' => $sub->id,
+                    'subscriptionTier' => $sub->subscription_tier,
+                    'totalChannels' => $sub->total_channels,
+                    'period' => $sub->period,
+                    'isLifetime' => $sub->is_lifetime,
+                    'cancelAt' => $sub->cancel_at?->toISOString(),
+                ] : null,
+            ];
+        }))->header('Cache-Control', 'no-store');
     }
 
     public function changeOrganization(Request $request, AuthCookies $cookies): Response
@@ -135,5 +150,99 @@ class UserController
         ])->save();
 
         return response('', 200);
+    }
+
+    public function subscription(Request $request): Response
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $organization = $request->attributes->get('organization');
+        $subscription = Subscription::query()->where('organization_id', $organization->id)->first();
+
+        return response()->json([
+            'subscription' => $subscription ? [
+                'id' => $subscription->id,
+                'subscriptionTier' => $subscription->subscription_tier,
+                'totalChannels' => $subscription->total_channels,
+                'period' => $subscription->period,
+                'isLifetime' => $subscription->is_lifetime,
+                'cancelAt' => $subscription->cancel_at?->toISOString(),
+            ] : null,
+        ]);
+    }
+
+    public function subscriptionTiers(): Response
+    {
+        return response()->json(BillingController::TIERS);
+    }
+
+    public function deleteAccountInfo(Request $request): Response
+    {
+        $user = $request->user();
+        $orgIds = $user->activeMemberships()->pluck('organization_id')->all();
+        $hasSubscription = Subscription::query()->whereIn('organization_id', $orgIds)->exists();
+        $hasAdditionalMembers = OrganizationMembership::query()
+            ->whereIn('organization_id', $orgIds)
+            ->where('disabled', false)
+            ->where('user_id', '!=', $user->id)
+            ->exists();
+
+        return response()->json([
+            'hasSubscription' => $hasSubscription,
+            'hasAdditionalMembers' => $hasAdditionalMembers,
+        ]);
+    }
+
+    public function deleteAccount(Request $request, AuthCookies $cookies): Response
+    {
+        $user = $request->user();
+        $orgIds = $user->activeMemberships()->pluck('organization_id')->all();
+        abort_if(Subscription::query()->whereIn('organization_id', $orgIds)->exists(), 400, 'Cancel active subscriptions before deleting your account.');
+
+        $user->delete();
+
+        return $cookies->clear(response()->json(['deleted' => true]), 'auth', 'showorg', 'impersonate');
+    }
+
+    public function chatbaseToken(Request $request): Response
+    {
+        $secret = (string) env('CHATBASE_SECRET', '');
+        if ($secret === '') {
+            return response()->json(['token' => null]);
+        }
+
+        return response()->json(['token' => hash_hmac('sha256', $request->user()->id, $secret)]);
+    }
+
+    public function getImpersonate(Request $request): Response
+    {
+        abort_unless((bool) $request->user()?->is_super_admin, 403, 'Unauthorized');
+        $q = trim((string) $request->query('name', ''));
+        $users = User::query()
+            ->when($q !== '', static fn ($query) => $query->whereLike('email', '%'.$q.'%')->orWhereLike('name', '%'.$q.'%'))
+            ->limit(20)
+            ->get(['id', 'email', 'name']);
+
+        return response()->json($users);
+    }
+
+    public function setImpersonate(Request $request, SessionTokens $sessions, AuthCookies $cookies): Response
+    {
+        abort_unless((bool) $request->user()?->is_super_admin, 403, 'Unauthorized');
+        $data = $request->validate(['id' => ['required', 'uuid']]);
+        $target = User::query()->where('activated', true)->findOrFail($data['id']);
+        $token = $sessions->issue($target);
+        abort_unless(is_string($token), 400, 'Could not impersonate user.');
+
+        return $cookies->set(response()->json(['impersonating' => $target->id]), 'auth', $token);
+    }
+
+    public function switchUser(Request $request, SessionTokens $sessions, AuthCookies $cookies): Response
+    {
+        return $this->setImpersonate($request, $sessions, $cookies);
+    }
+
+    public function trackEvent(Request $request): Response
+    {
+        return response()->json(['ok' => true]);
     }
 }

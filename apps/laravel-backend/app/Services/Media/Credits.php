@@ -14,6 +14,7 @@ use App\Models\Credit;
  */
 class Credits
 {
+    public const AI_IMAGES = 'ai_images';
     public const AI_VIDEOS = 'ai_videos';
     public const CLIPPING_MINUTES = 'clipping_minutes';
 
@@ -51,6 +52,7 @@ class Credits
     private function allowance(string $type): ?int
     {
         $value = config(match ($type) {
+            self::AI_IMAGES => 'postiz.ai_image_credits',
             self::AI_VIDEOS => 'postiz.ai_video_credits',
             self::CLIPPING_MINUTES => 'postiz.clipping_minutes',
         });

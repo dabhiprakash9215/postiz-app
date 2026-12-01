@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Auth\OrganizationInvites;
 use App\Models\OrganizationMembership;
+use App\Models\User;
 use App\Policies\MembershipPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,28 @@ class TeamController
         return response()->json(['url' => $url]);
     }
 
+    public function addExistingMember(Request $request): Response
+    {
+        $actor = $request->attributes->get('membership');
+        abort_unless(MembershipPolicy::mayManageTeam($actor), 403);
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:254'],
+            'role' => ['required', 'in:ADMIN,USER'],
+        ]);
+
+        $user = User::query()->where('email', mb_strtolower(trim($data['email'])))->firstOrFail();
+        $membership = OrganizationMembership::query()->updateOrCreate(
+            ['organization_id' => $actor->organization_id, 'user_id' => $user->id],
+            ['role' => $data['role'], 'disabled' => false]
+        );
+
+        return response()->json([
+            'id' => $membership->id,
+            'role' => $membership->role,
+            'user' => ['id' => $user->id, 'email' => $user->email],
+        ], 201);
+    }
+
     public function remove(Request $request, string $userId): Response
     {
         $current = $request->attributes->get('membership');
@@ -65,5 +88,22 @@ class TeamController
         }, attempts: 3);
 
         return response('', 200);
+    }
+
+    public function shortlink(Request $request): Response
+    {
+        $organization = $request->attributes->get('organization');
+
+        return response()->json(['shortlink' => $organization->shortlink ?: 'NO']);
+    }
+
+    public function updateShortlink(Request $request): Response
+    {
+        abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
+        $data = $request->validate(['shortlink' => ['required', 'in:ASK,YES,NO']]);
+        $organization = $request->attributes->get('organization');
+        $organization->update(['shortlink' => $data['shortlink']]);
+
+        return response()->json(['shortlink' => $organization->shortlink]);
     }
 }

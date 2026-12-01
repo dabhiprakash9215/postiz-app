@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Post;
 use App\Models\SocialConnection;
+use App\Social\SocialAnalytics;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -18,16 +19,19 @@ class AnalyticsController
 
     private const METRICS = ['likeCount' => 'Likes', 'replyCount' => 'Replies', 'repostCount' => 'Reposts', 'quoteCount' => 'Quotes'];
 
+    public function __construct(private SocialAnalytics $socialAnalytics) {}
+
     public function channel(Request $request, string $id): JsonResponse
     {
         $connection = SocialConnection::query()->where('organization_id', $request->attributes->get('organization')->id)->findOrFail($id);
         $data = $request->validate(['date' => ['sometimes', 'integer', 'min:1', 'max:90']]);
+        $days = (int) ($data['date'] ?? 7);
         if ($connection->provider !== 'bluesky') {
-            return response()->json([]);
+            return response()->json($this->socialAnalytics->channel($connection, $days));
         }
 
         $posts = $this->posts($request)->where('social_connection_id', $id)->where('state', 'PUBLISHED')
-            ->whereNotNull('release_id')->where('published_at', '>=', now()->subDays($data['date'] ?? 7)->startOfDay())
+            ->whereNotNull('release_id')->where('published_at', '>=', now()->subDays($days)->startOfDay())
             ->orderByDesc('published_at')->limit(100)->get(['release_id', 'published_at']);
 
         return response()->json($this->metrics($posts));
@@ -36,8 +40,16 @@ class AnalyticsController
     public function post(Request $request, string $id): JsonResponse
     {
         $post = $this->posts($request)->with('connection')->findOrFail($id);
-        $eligible = $post->connection->provider === 'bluesky' && $post->state === 'PUBLISHED' && $post->release_id && $post->published_at;
+        $data = $request->validate(['date' => ['sometimes', 'integer', 'min:1', 'max:90']]);
+        if ($post->connection->provider !== 'bluesky') {
+            return response()->json(
+                $post->state === 'PUBLISHED' && $post->release_id
+                    ? $this->socialAnalytics->post($post, (int) ($data['date'] ?? 7))
+                    : []
+            );
+        }
 
+        $eligible = $post->state === 'PUBLISHED' && $post->release_id && $post->published_at;
         $series = $this->metrics($eligible ? collect([$post]) : collect());
 
         return response()->json(array_map(fn (array $metric) => $metric + ['snapshot' => true], $series));
