@@ -19,7 +19,6 @@
     "build:extension": "rm -rf apps/extension/dist && pnpm --filter ./apps/extension run build",
     "start:prod:frontend": "npm --prefix apps/react-frontend run preview",
     "publish-sdk": "pnpm run --filter ./apps/sdk publish",
-    "commands:build:development": "pnpm --filter ./apps/commands run build",
     "test:laravel": "cd apps/laravel-backend && php vendor/bin/phpunit --do-not-cache-result",
     "test:orchestrator": "cd apps/laravel-orchestrator && php vendor/bin/phpunit --do-not-cache-result",
     "test": "jest --coverage --detectOpenHandles --reporters=default --reporters=jest-junit"
