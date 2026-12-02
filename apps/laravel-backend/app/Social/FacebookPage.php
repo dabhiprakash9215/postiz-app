@@ -11,7 +11,9 @@ use Illuminate\Support\Str;
 
 class FacebookPage extends OAuthChannel implements Comments, PageOAuth
 {
-    private const SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_posts';
+    private const DEFAULT_SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_posts';
+
+    private const ALLOWED_TASKS = ['CREATE_CONTENT', 'PROFILE_PLUS_CREATE_CONTENT', 'MANAGE', 'PROFILE_PLUS_FULL_CONTROL'];
 
     public function name(): string
     {
@@ -26,7 +28,9 @@ class FacebookPage extends OAuthChannel implements Comments, PageOAuth
 
     public function authorizationUrl(string $state): string
     {
-        return $this->authorizationFor($state, 'facebook', self::SCOPES);
+        $scopes = (string) config('postiz.facebook_scopes', self::DEFAULT_SCOPES);
+
+        return $this->authorizationFor($state, 'facebook', $scopes !== '' ? $scopes : self::DEFAULT_SCOPES);
     }
 
     public function authorizationFor(string $state, string $provider, string $scopes): string
@@ -56,34 +60,84 @@ class FacebookPage extends OAuthChannel implements Comments, PageOAuth
     public function pages(string $token): array
     {
         return array_map(static fn (array $page): array => [
-            'id' => $page['id'], 'pageId' => $page['id'], 'name' => $page['name'],
-            'picture' => ['data' => ['url' => '/no-picture.jpg']], 'access_token' => $page['access_token'],
+            'id' => $page['id'],
+            'pageId' => $page['id'],
+            'name' => $page['name'],
+            'username' => $page['username'] ?? null,
+            'picture' => ['data' => ['url' => $page['picture']['data']['url'] ?? '/no-picture.jpg']],
+            'access_token' => $page['access_token'],
         ], $this->pageAccounts($token));
     }
 
     public function pageAccounts(string $token, string $extraFields = ''): array
     {
+        $fields = 'id,username,name,access_token,tasks,picture.type(large)'.$extraFields;
+        $pages = $this->fetchPaginatedPages($token, 'me/accounts', $fields, strict: true);
+
+        // Also discover pages attached via Meta Business Manager (owned/client pages).
+        foreach ($this->fetchBusinessIds($token) as $businessId) {
+            foreach (['owned_pages', 'client_pages'] as $edge) {
+                foreach ($this->fetchPaginatedPages($token, $businessId.'/'.$edge, $fields, strict: false) as $id => $page) {
+                    $pages[$id] ??= $page;
+                }
+            }
+        }
+
+        return array_values($pages);
+    }
+
+    public function pageCredentials(array $credentials, array $page): array
+    {
+        $picture = $page['picture']['data']['url'] ?? null;
+        $providerData = array_filter([
+            'profile_image' => is_string($picture) && $picture !== '/no-picture.jpg' ? $picture : null,
+            'username' => $page['username'] ?? null,
+        ], static fn ($value) => filled($value));
+
+        return [
+            'account_id' => $page['id'],
+            'handle' => $page['name'],
+            'access_token' => $page['access_token'],
+            ...($providerData !== [] ? ['provider_data' => $providerData] : []),
+        ];
+    }
+
+    /** @return array<string, array> */
+    private function fetchPaginatedPages(string $token, string $path, string $fields, bool $strict): array
+    {
         $pages = [];
         $seen = [];
         $cursor = null;
         do {
-            $query = ['fields' => 'id,name,access_token,tasks'.$extraFields, 'limit' => 50];
+            $query = ['fields' => $fields, 'limit' => 100];
             if ($cursor !== null) {
                 $query['after'] = $cursor;
             }
-            $response = $this->api($token)->get($this->graph().'me/accounts', $query);
+            try {
+                $response = $this->api($token)->get($this->graph().$path, $query);
+            } catch (\Throwable $e) {
+                if ($strict) {
+                    throw $e;
+                }
+
+                break;
+            }
             $entries = $response->json('data');
             if (! $response->successful() || ! is_array($entries)) {
-                throw new PublishException('Facebook could not verify the Pages available to this account.', retryable: false);
+                if ($strict) {
+                    throw new PublishException('Facebook could not verify the Pages available to this account.', retryable: false);
+                }
+
+                break;
             }
             foreach ($entries as $page) {
                 $id = $page['id'] ?? null;
                 $name = $page['name'] ?? null;
                 $access = $page['access_token'] ?? null;
-                $tasks = $page['tasks'] ?? [];
+                $tasks = $page['tasks'] ?? null;
+                $hasPublishingTask = ! is_array($tasks) || $tasks === [] || (bool) array_intersect(self::ALLOWED_TASKS, $tasks);
                 if (is_string($id) && preg_match('/\A[0-9]{1,30}\z/', $id) && is_string($name)
-                    && is_string($access) && $access !== '' && is_array($tasks)
-                    && array_intersect(['CREATE_CONTENT', 'PROFILE_PLUS_CREATE_CONTENT', 'MANAGE', 'PROFILE_PLUS_FULL_CONTROL'], $tasks)) {
+                    && is_string($access) && $access !== '' && $hasPublishingTask) {
                     $pages[$id] = $page;
                 }
             }
@@ -94,12 +148,29 @@ class FacebookPage extends OAuthChannel implements Comments, PageOAuth
             $seen[$cursor] = true;
         } while (count($seen) < 20);
 
-        return array_values($pages);
+        return $pages;
     }
 
-    public function pageCredentials(array $credentials, array $page): array
+    /** @return list<string> */
+    private function fetchBusinessIds(string $token): array
     {
-        return ['account_id' => $page['id'], 'handle' => $page['name'], 'access_token' => $page['access_token']];
+        $ids = [];
+        try {
+            $response = $this->api($token)->get($this->graph().'me/businesses', ['fields' => 'id', 'limit' => 50]);
+            if (! $response->successful() || ! is_array($response->json('data'))) {
+                return [];
+            }
+            foreach ($response->json('data') as $biz) {
+                $id = $biz['id'] ?? null;
+                if (is_string($id) && preg_match('/\A[0-9]{1,30}\z/', $id)) {
+                    $ids[] = $id;
+                }
+            }
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return $ids;
     }
 
     public function publish(Post $post): array

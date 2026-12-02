@@ -208,6 +208,84 @@ class ProviderAndParityTest extends TestCase
             ->assertOk()->assertJsonPath('posts.0.commentsCount', 1);
     }
 
+    public function test_facebook_business_pages_and_multi_page_selection(): void
+    {
+        config([
+            'postiz.facebook_app_id' => 'fb-app',
+            'postiz.facebook_app_secret' => 'fb-secret',
+            'postiz.frontend_url' => 'https://dashboard.example.test',
+            'postiz.facebook_graph_version' => 'v26.0',
+            'postiz.facebook_scopes' => 'pages_show_list,pages_read_engagement,pages_manage_posts',
+        ]);
+        $base = 'https://graph.facebook.com/v26.0/';
+        Http::fake([
+            $base.'oauth/access_token?*' => Http::sequence()
+                ->push(['access_token' => 'short-token'])
+                ->push(['access_token' => 'long-token']),
+            $base.'me/accounts?*' => Http::response([
+                'data' => [[
+                    'id' => '101',
+                    'name' => 'Shubh Moment',
+                    'username' => 'shubhmoment',
+                    'access_token' => 'page-token-101',
+                    'tasks' => ['MANAGE', 'CREATE_CONTENT'],
+                    'picture' => ['data' => ['url' => 'https://cdn.example.test/101.jpg']],
+                ]],
+            ]),
+            $base.'me/businesses?*' => Http::response(['data' => [['id' => '9001']]]),
+            $base.'9001/owned_pages?*' => Http::response([
+                'data' => [[
+                    'id' => '102',
+                    'name' => 'NEXT EVENT',
+                    'access_token' => 'page-token-102',
+                    'picture' => ['data' => ['url' => 'https://cdn.example.test/102.jpg']],
+                ]],
+            ]),
+            $base.'9001/client_pages?*' => Http::response([
+                'data' => [[
+                    'id' => '103',
+                    'name' => 'Nuovella.in',
+                    'access_token' => 'page-token-103',
+                    'picture' => ['data' => ['url' => 'https://cdn.example.test/103.jpg']],
+                ]],
+            ]),
+        ]);
+
+        [$auth, $org] = $this->account('fb-multi@example.test');
+        $authUrl = $this->getJson('/api/integrations/social/facebook', $auth)
+            ->assertOk()
+            ->json('url');
+        $this->assertStringContainsString('pages_manage_posts', urldecode($authUrl));
+        $this->assertStringNotContainsString('pages_manage_engagement', urldecode($authUrl));
+        parse_str((string) parse_url($authUrl, PHP_URL_QUERY), $query);
+
+        $connect = $this->postJson('/api/integrations/social-connect/facebook', [
+            'state' => $query['state'],
+            'code' => 'fb-oauth-code',
+        ], $auth)->assertOk()
+            ->assertJsonPath('inBetweenSteps', true)
+            ->assertJsonCount(3, 'pages');
+
+        $selection = $connect->json('id');
+        $this->postJson('/api/integrations/provider/'.$selection.'/connect', [
+            'pages' => ['101', '102', '103'],
+        ], $auth)
+            ->assertOk()
+            ->assertJsonCount(3, 'connectedIds');
+
+        $this->assertDatabaseHas('social_connections', [
+            'organization_id' => $org,
+            'provider' => 'facebook',
+            'account_id' => '102',
+            'handle' => 'NEXT EVENT',
+        ]);
+
+        $this->getJson('/api/integrations/list', $auth)
+            ->assertOk()
+            ->assertJsonCount(3, 'integrations')
+            ->assertJsonFragment(['picture' => 'https://cdn.example.test/102.jpg']);
+    }
+
     /** @return array{0: array<string, string>, 1: string} */
     private function account(string $email): array
     {

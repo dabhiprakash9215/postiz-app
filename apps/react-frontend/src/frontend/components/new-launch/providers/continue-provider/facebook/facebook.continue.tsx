@@ -19,6 +19,7 @@ export const FacebookContinue = withContinueProvider<FacebookItem, string>({
   swrKey: 'load-facebook-pages',
   titleKey: 'select_page',
   titleDefault: 'Select Page:',
+  multiSelect: true,
   emptyStateMessages: [
     {
       key: 'we_couldn_t_find_any_business_connected_to_the_selected_pages',

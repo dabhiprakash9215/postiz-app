@@ -42,6 +42,7 @@ export interface ContinueProviderConfig<TItem, TSelection> {
   swrKey: string;
   titleKey: string;
   titleDefault: string;
+  multiSelect?: boolean;
   emptyStateMessages: EmptyStateMessage[];
   // Returns why an item can't be selected (rendered muted with a caption
   // and an info tooltip), or undefined when it is selectable
@@ -61,6 +62,7 @@ export function withContinueProvider<TItem, TSelection>(
     swrKey,
     titleKey,
     titleDefault,
+    multiSelect,
     emptyStateMessages,
     getDisabledMessage,
     getSelectionValue,
@@ -75,6 +77,7 @@ export function withContinueProvider<TItem, TSelection>(
     const call = useCustomProviderFunction();
     const t = useT();
     const [selection, setSelection] = useState<TSelection | null>(null);
+    const [multiSelection, setMultiSelection] = useState<string[]>([]);
 
     const loadData = useCallback(async () => {
       // Skip fetch if initial data was provided
@@ -96,19 +99,6 @@ export function withContinueProvider<TItem, TSelection>(
 
     const resolvedData = initialData || (Array.isArray(data) ? data : []);
 
-    const handleSelect = useCallback(
-      (item: TItem) => () => {
-        setSelection(getSelectionValue(item));
-      },
-      []
-    );
-
-    const handleSave = useCallback(async () => {
-      if (selection) {
-        await onSave(transformSaveData(selection));
-      }
-    }, [onSave, selection]);
-
     const filteredData = useMemo(() => {
       return (
         (resolvedData as TItem[])?.filter(
@@ -116,6 +106,47 @@ export function withContinueProvider<TItem, TSelection>(
         ) || []
       );
     }, [resolvedData, existingId]);
+
+    const handleSelect = useCallback(
+      (item: TItem) => () => {
+        if (multiSelect) {
+          const id = getItemId(item);
+          setMultiSelection((prev) =>
+            prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+          );
+          return;
+        }
+        setSelection(getSelectionValue(item));
+      },
+      [multiSelect]
+    );
+
+    const selectableIds = useMemo(
+      () =>
+        filteredData
+          .filter((item) => !getDisabledMessage?.(item))
+          .map((item) => getItemId(item)),
+      [filteredData]
+    );
+
+    const handleSelectAll = useCallback(() => {
+      if (!multiSelect) return;
+      setMultiSelection((prev) =>
+        prev.length === selectableIds.length ? [] : selectableIds
+      );
+    }, [multiSelect, selectableIds]);
+
+    const handleSave = useCallback(async () => {
+      if (multiSelect) {
+        if (multiSelection.length > 0) {
+          await onSave({ pages: multiSelection });
+        }
+        return;
+      }
+      if (selection) {
+        await onSave(transformSaveData(selection));
+      }
+    }, [onSave, selection, multiSelect, multiSelection]);
 
     const hasDisabled = useMemo(
       () => filteredData.some((item) => !!getDisabledMessage?.(item)),
@@ -149,8 +180,21 @@ export function withContinueProvider<TItem, TSelection>(
 
     return (
       <div className="flex flex-col gap-[20px]">
-        <div className="text-[12px] font-[700] uppercase tracking-wider text-textItemBlur">
-          {t(titleKey, titleDefault)}
+        <div className="flex items-center justify-between gap-[8px]">
+          <div className="text-[12px] font-[700] uppercase tracking-wider text-textItemBlur">
+            {t(titleKey, titleDefault)}
+          </div>
+          {multiSelect && selectableIds.length > 1 && (
+            <button
+              type="button"
+              onClick={handleSelectAll}
+              className="text-[12px] font-[600] text-[#FF5B1F] hover:text-[#E84B14] cursor-pointer transition-colors"
+            >
+              {multiSelection.length === selectableIds.length
+                ? t('deselect_all', 'Deselect All')
+                : t('select_all', `Select All (${selectableIds.length})`)}
+            </button>
+          )}
         </div>
         <div
           className={clsx(
@@ -164,7 +208,9 @@ export function withContinueProvider<TItem, TSelection>(
         >
           {filteredData.map((item) => {
             const disabled = getDisabledMessage?.(item);
-            const selected = isSelected(item, selection);
+            const selected = multiSelect
+              ? multiSelection.includes(getItemId(item))
+              : isSelected(item, selection);
             return (
               <div
                 key={getItemId(item)}
@@ -244,12 +290,17 @@ export function withContinueProvider<TItem, TSelection>(
             </Button>
           )}
           <Button
-            disabled={!selection || isSaving}
+            disabled={
+              (multiSelect ? multiSelection.length === 0 : !selection) ||
+              isSaving
+            }
             loading={isSaving}
             onClick={handleSave}
             className="flex-1 !rounded-full !h-[46px] text-[14.5px] font-[600] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.45)]"
           >
-            {t('save', 'Connect Channel')}
+            {multiSelect && multiSelection.length > 1
+              ? t('connect_channels', `Connect ${multiSelection.length} Channels`)
+              : t('save', 'Connect Channel')}
           </Button>
         </div>
       </div>

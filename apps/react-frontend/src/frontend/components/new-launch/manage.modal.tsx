@@ -53,7 +53,6 @@ import {
   ChevronDownIcon,
   CloseIcon,
   TrashIcon,
-  DropdownArrowSmallIcon,
   PlusIcon,
   EyeIcon,
   TagIcon,
@@ -74,7 +73,6 @@ import { useShortlinkPreference } from '@gitroom/frontend/components/settings/sh
 import dayjs from 'dayjs';
 import { Button } from '@gitroom/react/form/button';
 import SafeImage from '@gitroom/react/helpers/safe.image';
-import { useClickOutside } from '@mantine/hooks';
 import {
   MediaSettingsSection,
   useMediaSettingsValues,
@@ -95,10 +93,6 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const [mobileSheet, setMobileSheet] = useState<
     'channels' | 'settings' | 'tags' | 'repeat' | 'date' | null
   >(null);
-  const [showPostNow, setShowPostNow] = useState(false);
-  const postNowRef = useClickOutside<HTMLDivElement>(() => {
-    setShowPostNow(false);
-  });
   const { data: shortlinkPreferenceData } = useShortlinkPreference();
 
   const { addEditSets, mutate, customClose, dummy } = props;
@@ -1313,7 +1307,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                   selectedIntegrations.length === 0 || loading || locked
                 }
                 onClick={schedule('draft')}
-                className="relative cursor-pointer disabled:cursor-not-allowed px-[20px] h-[44px] bg-btnSimple justify-center items-center flex rounded-[8px] text-[15px] font-[600]"
+                className="relative cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 px-[20px] h-[44px] bg-btnSimple hover:bg-boxHover justify-center items-center flex rounded-[8px] text-[15px] font-[600] transition-colors"
               >
                 {loading && (
                   <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
@@ -1323,6 +1317,30 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 <div className={clsx(loading && 'invisible')}>
                   {t('save_as_draft', 'Save as Draft')}
                 </div>
+              </button>
+            )}
+            {!addEditSets && !dummy && (
+              <button
+                type="button"
+                disabled={
+                  selectedIntegrations.length === 0 || loading || locked
+                }
+                title={
+                  selectedIntegrations.length === 0
+                    ? t('check_circles_above', 'Check the circles above')
+                    : t('post_now', 'Post Now')
+                }
+                onClick={schedule('now')}
+                className="relative cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 px-[20px] h-[44px] rounded-full bg-[#141417] hover:bg-[#27272c] text-white justify-center items-center flex text-[15px] font-[600] transition-colors shadow-[0_6px_18px_-6px_rgba(20,20,23,0.35)]"
+              >
+                {loading && (
+                  <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
+                    <div className="animate-spin h-[20px] w-[20px] border-4 border-white border-t-transparent rounded-full" />
+                  </div>
+                )}
+                <span className={clsx(loading && 'invisible')}>
+                  {t('post_now', 'Post Now')}
+                </span>
               </button>
             )}
             {addEditSets && (
@@ -1337,64 +1355,29 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               </button>
             )}
             {!addEditSets && (
-              <div ref={postNowRef} className="group cursor-pointer relative">
-                <button
-                  disabled={
-                    selectedIntegrations.length === 0 || loading || locked
-                  }
-                  onClick={schedule('schedule')}
-                  className="text-white relative min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-full bg-[#FF5B1F] hover:bg-[#E84B14] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] ps-[20px] pe-[16px] transition-all cursor-pointer"
-                >
-                  {loading && (
-                    <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
-                      <div className="animate-spin h-[20px] w-[20px] border-4 border-white border-t-transparent rounded-full" />
-                    </div>
-                  )}
-                  <div
-                    className={clsx(
-                      'text-[15px] font-[600]',
-                      loading && 'invisible'
-                    )}
-                  >
-                    {selectedIntegrations.length === 0
-                      ? t('check_circles_above', 'Check the circles above')
-                      : scheduleLabel}
+              <button
+                disabled={
+                  selectedIntegrations.length === 0 || loading || locked
+                }
+                onClick={schedule('schedule')}
+                className="text-white relative min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-full bg-[#FF5B1F] hover:bg-[#E84B14] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] px-[22px] transition-all cursor-pointer"
+              >
+                {loading && (
+                  <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
+                    <div className="animate-spin h-[20px] w-[20px] border-4 border-white border-t-transparent rounded-full" />
                   </div>
-                  {!dummy && (
-                    <div
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowPostNow(!showPostNow);
-                      }}
-                      className="flex justify-center items-center h-[20px] w-[20px] pt-[4px] arrow-change"
-                    >
-                      <DropdownArrowSmallIcon
-                        className={clsx(
-                          'group-hover:rotate-180 text-white',
-                          showPostNow && 'rotate-180'
-                        )}
-                      />
-                    </div>
-                  )}
-                </button>
-
-                {!dummy && (
-                  <button
-                    onClick={schedule('now')}
-                    disabled={
-                      selectedIntegrations.length === 0 || loading || locked
-                    }
-                    className={clsx(
-                      'rounded-[14px] border border-newBorder shadow-menu z-[300] disabled:cursor-not-allowed disabled:opacity-80 absolute bottom-[100%] mb-[6px] -left-[12px] p-[8px] w-[206px] bg-newBgColorInner',
-                      showPostNow ? 'flex' : 'hidden group-hover:flex'
-                    )}
-                  >
-                    <div className="text-white font-[600] rounded-full bg-[#141417] hover:bg-[#27272c] h-[42px] w-full flex justify-center items-center transition-colors">
-                      {t('post_now', 'Post Now')}
-                    </div>
-                  </button>
                 )}
-              </div>
+                <div
+                  className={clsx(
+                    'text-[15px] font-[600]',
+                    loading && 'invisible'
+                  )}
+                >
+                  {selectedIntegrations.length === 0
+                    ? t('check_circles_above', 'Check the circles above')
+                    : scheduleLabel}
+                </div>
+              </button>
             )}
           </div>
         </div>

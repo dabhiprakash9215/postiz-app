@@ -525,30 +525,47 @@ class IntegrationController
     {
         abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
         $data = $request->validate([
-            'page' => ['required_without:id', 'nullable', 'regex:/\A[0-9]{1,30}\z/'],
-            'id' => ['required_without:page', 'nullable', 'regex:/\A[a-zA-Z0-9-]{1,64}\z/'],
+            'page' => ['required_without_all:id,pages', 'nullable', 'regex:/\A[0-9]{1,30}\z/'],
+            'id' => ['required_without_all:page,pages', 'nullable', 'regex:/\A[a-zA-Z0-9-]{1,64}\z/'],
+            'pages' => ['required_without_all:page,id', 'nullable', 'array', 'min:1', 'max:50'],
+            'pages.*' => ['required', 'regex:/\A[a-zA-Z0-9-]{1,64}\z/'],
         ]);
-        $selected = $data['page'] ?? $data['id'];
+        $selectedIds = ! empty($data['pages'])
+            ? array_values(array_unique($data['pages']))
+            : [$data['page'] ?? $data['id']];
+
         $key = $this->pageKey($selection);
-        $channel = Cache::lock($key.':lock', 10)->get(function () use ($key, $request, $selected, $directChannels): ?SocialConnection {
+        $connected = Cache::lock($key.':lock', 10)->get(function () use ($key, $request, $selectedIds, $directChannels): array {
             $pending = Cache::get($key);
             if (! $pending || $pending['identity'] !== $this->identity($request) || ! isset($pending['provider'], $pending['configuration'])) {
-                return null;
+                return [];
             }
             $adapter = $directChannels->find($pending['provider']);
             [$credentials, $pages] = Crypt::decrypt($pending['configuration']);
-            if (! $adapter instanceof PageOAuth || ! $adapter->enabled() || ! isset($pages[$selected])) {
-                return null;
+            if (! $adapter instanceof PageOAuth || ! $adapter->enabled()) {
+                return [];
             }
-            $channel = $this->saveDirectConnection($request, $pending['provider'], $adapter->pageCredentials($credentials, $pages[$selected]));
+            foreach ($selectedIds as $selected) {
+                if (! isset($pages[$selected])) {
+                    return [];
+                }
+            }
+            $channels = [];
+            foreach ($selectedIds as $selected) {
+                $channels[] = $this->saveDirectConnection($request, $pending['provider'], $adapter->pageCredentials($credentials, $pages[$selected]));
+            }
             Cache::forget($key);
 
-            return $channel;
+            return $channels;
         });
-        abort_unless($channel, 422, 'Select a Page from the current authorization.');
+        abort_if($connected === [], 422, 'Select a Page from the current authorization.');
 
-        return response()->json(['id' => $channel->id, 'inBetweenSteps' => false, 'dashboardOnly' => true])
-            ->header('Cache-Control', 'private, no-store');
+        return response()->json([
+            'id' => $connected[0]->id,
+            'connectedIds' => array_map(static fn (SocialConnection $channel) => $channel->id, $connected),
+            'inBetweenSteps' => false,
+            'dashboardOnly' => true,
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     private function saveDirectConnection(Request $request, string $provider, array $credentials): SocialConnection

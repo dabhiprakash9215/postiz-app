@@ -19,6 +19,7 @@ return [
     'facebook_app_id' => env('FACEBOOK_APP_ID'),
     'facebook_app_secret' => env('FACEBOOK_APP_SECRET'),
     'facebook_graph_version' => env('FACEBOOK_GRAPH_VERSION', 'v26.0'),
+    'facebook_scopes' => env('FACEBOOK_SCOPES', 'pages_show_list,pages_read_engagement,pages_manage_posts'),
     'threads_app_id' => env('THREADS_APP_ID'),
     'threads_app_secret' => env('THREADS_APP_SECRET'),
     'instagram_media_url' => env('INSTAGRAM_MEDIA_URL'),
