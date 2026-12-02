@@ -644,6 +644,51 @@ class IntegrationController
         return 'postiz:bluesky:'.hash('sha256', $token);
     }
 
+    public function facebookDataDeletion(Request $request): JsonResponse
+    {
+        $signedRequest = (string) $request->input('signed_request', '');
+        $secret = (string) config('postiz.facebook_app_secret', '');
+
+        if ($signedRequest === '' || $secret === '' || ! str_contains($signedRequest, '.')) {
+            return response()->json(['error' => 'Invalid signed_request'], 400);
+        }
+
+        [$encodedSig, $encodedPayload] = explode('.', $signedRequest, 2);
+        $sig = base64_decode(strtr($encodedSig, '-_', '+/'), true);
+        $rawPayload = base64_decode(strtr($encodedPayload, '-_', '+/'), true);
+
+        if ($sig === false || $rawPayload === false) {
+            return response()->json(['error' => 'Malformed signed_request'], 400);
+        }
+
+        $expectedSig = hash_hmac('sha256', $encodedPayload, $secret, true);
+        if (! hash_equals($expectedSig, $sig)) {
+            return response()->json(['error' => 'Invalid signature'], 403);
+        }
+
+        $data = json_decode($rawPayload, true);
+        if (! is_array($data) || strtoupper((string) ($data['algorithm'] ?? '')) !== 'HMAC-SHA256' || empty($data['user_id'])) {
+            return response()->json(['error' => 'Invalid payload'], 400);
+        }
+
+        $fbUserId = (string) $data['user_id'];
+
+        SocialConnection::whereIn('provider', ['facebook', 'instagram'])
+            ->where(function (Builder $query) use ($fbUserId): void {
+                $query->where('account_id', $fbUserId)
+                    ->orWhere('provider_data->user_id', $fbUserId);
+            })
+            ->delete();
+
+        $code = 'fb_del_'.substr(hash('sha256', $fbUserId.'|'.now()->timestamp), 0, 12);
+        $frontendUrl = rtrim((string) config('postiz.frontend_url', 'http://localhost:4200'), '/');
+
+        return response()->json([
+            'url' => $frontendUrl.'/data-deletion?code='.$code,
+            'confirmation_code' => $code,
+        ]);
+    }
+
     private function directKey(string $provider, string $state): string
     {
         return 'postiz:direct:'.$provider.':'.hash('sha256', $state);

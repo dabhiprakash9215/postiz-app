@@ -256,7 +256,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
             <>
               <div className="border-t border-newBorder pt-[16px]">
                 <div className="text-[14px] text-textItemBlur mb-[12px]">
-                  This application is requesting access to your Postiz
+                  This application is requesting access to your Socialite
                   account. It will be able to:
                 </div>
                 <ul className="text-[14px] list-disc list-inside space-y-[4px]">
@@ -297,7 +297,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                   onClick={signIn}
                   className="bg-[#FF5B1F] hover:bg-[#E84B14] text-white rounded-full py-[11px] px-[18px] text-[14px] font-[600] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] transition-all cursor-pointer"
                 >
-                  Sign in to Postiz
+                  Sign in to Socialite
                 </button>
               )}
 

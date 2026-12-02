@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import { sanitizePostContent } from '@gitroom/helpers/utils/sanitize.post.content';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { CommentsComponents } from '@gitroom/frontend/components/preview/comments.components';
 import { PreviewCommentsProvider } from '@gitroom/frontend/components/preview/preview.comments.context';
@@ -61,9 +61,7 @@ export default function PreviewPage() {
       <div className="mx-auto w-full max-w-[1346px] p-[12px] flex flex-col gap-[8px] text-newTextColor">
         <div className="flex bg-newBgColorInner rounded-[12px] min-h-[80px] px-[20px] py-[12px] items-center gap-[20px] flex-wrap">
           <Link to="/" className="flex items-center gap-[10px] text-textColor">
-            <div className="w-[44px]">
-              <SafeImage src="/postiz.svg" width={44} height={44} alt="Logo" />
-            </div>
+            <LogoTextComponent />
           </Link>
           <div className="flex-1" />
           <div className="flex items-center gap-[20px] text-[14px] text-textItemBlur">

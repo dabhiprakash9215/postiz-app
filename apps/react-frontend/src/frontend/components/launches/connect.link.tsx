@@ -6,7 +6,7 @@ import { HttpStatusCode } from 'axios';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
-import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
+import { LogoMarkComponent, LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
 
 interface ConnectLinkDetails {
   identifier: string;
@@ -152,11 +152,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
             <div className="absolute -bottom-[90px] right-0 w-[240px] h-[200px] bg-[#FFB399] rounded-full blur-[70px] opacity-50" />
             <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.22)_1px,transparent_1px)] bg-[length:7px_7px]" />
             <div className="relative w-[72px] h-[72px] rounded-[18px] bg-[#141417] border-[2px] border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
-              <img
-                src="/postiz.svg"
-                alt="Postiz"
-                className="w-[40px] h-[44px]"
-              />
+              <LogoMarkComponent size={42} />
             </div>
             <div className="relative w-[36px] h-[36px] rounded-[10px] bg-white/10 border border-white/20 text-white flex items-center justify-center">
               <svg
@@ -187,7 +183,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
             <h1 className="text-[24px] leading-[32px] font-semibold text-center">
               {t(
                 'connect_link_title',
-                'Postiz wants to connect to your {{platform}}',
+                'Socialite wants to connect to your {{platform}}',
                 values
               )}
             </h1>
@@ -208,7 +204,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
               >
                 {t(
                   'connect_link_automate',
-                  'Postiz will automate your {{platform}} account: it can schedule and publish posts on your behalf',
+                  'Socialite will automate your {{platform}} account: it can schedule and publish posts on your behalf',
                   values
                 )}
               </Row>
@@ -223,7 +219,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
               >
                 {t(
                   'connect_link_system',
-                  'Everything goes through the Postiz system: your account is added to a Postiz workspace and managed from there'
+                  'Everything goes through the Socialite system: your account is added to a Socialite workspace and managed from there'
                 )}
               </Row>
               {!!data.redirectTo && (
@@ -238,7 +234,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
                 >
                   {t(
                     'connect_link_redirect',
-                    'When you are done you will be sent to {{site}}, a website outside of Postiz',
+                    'When you are done you will be sent to {{site}}, a website outside of Socialite',
                     values
                   )}
                 </Row>

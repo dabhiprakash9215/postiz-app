@@ -316,7 +316,7 @@ export default function InboxPage() {
           </div>
           <h2 className="text-[18px] font-[700] text-btnText">No Gmail Accounts Connected</h2>
           <p className="text-[13px] text-textItemBlur max-w-[420px] mt-[6px] mb-[20px]">
-            Connect your Google Mail account to sync emails, search messages, and reply directly from your Postiz dashboard.
+            Connect your Google Mail account to sync emails, search messages, and reply directly from your Socialite dashboard.
           </p>
           <button
             type="button"

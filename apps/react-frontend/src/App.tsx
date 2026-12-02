@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { VariableContextComponent } from '@gitroom/react/helpers/variable.context';
 import LayoutContext from '@gitroom/frontend/components/layout/layout.context';
 import { env } from './env';
@@ -8,6 +8,13 @@ import { lazy, Suspense } from 'react';
 // Layouts
 import AuthLayout from './layouts/AuthLayout';
 import DashboardLayout from './layouts/DashboardLayout';
+import PublicLayout from './layouts/PublicLayout';
+
+// Public pages - eagerly loaded for crawlers & verification
+import LandingPage from './pages/public/LandingPage';
+import PrivacyPolicyPage from './pages/public/PrivacyPolicyPage';
+import TermsPage from './pages/public/TermsPage';
+import DataDeletionPage from './pages/public/DataDeletionPage';
 
 // Auth pages - eagerly loaded
 import LoginPage from './pages/auth/LoginPage';
@@ -43,10 +50,22 @@ const IntegrationConnectPage = lazy(() => import('./pages/integrations/Integrati
 const GmailCallbackPage = lazy(() => import('./pages/integrations/GmailCallbackPage'));
 const GoogleWorkspaceCallbackPage = lazy(() => import('./pages/integrations/GoogleWorkspaceCallbackPage'));
 
-function AppRoutes() {
-  const { status, isAuthenticated, isPublic } = useAuthGuard();
+const INSTANT_PUBLIC_PATHS = [
+  '/home',
+  '/about',
+  '/privacy',
+  '/privacy-policy',
+  '/terms',
+  '/terms-of-service',
+  '/data-deletion',
+];
 
-  if (status === 'loading') {
+function AppRoutes() {
+  const location = useLocation();
+  const { status, isAuthenticated, isPublic } = useAuthGuard();
+  const isInstantPublic = INSTANT_PUBLIC_PATHS.includes(location.pathname);
+
+  if (status === 'loading' && !isInstantPublic) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-newBgColor">
         <div className="w-8 h-8 border-4 border-[#FF5B1F] border-t-transparent rounded-full animate-spin" />
@@ -67,6 +86,27 @@ function AppRoutes() {
       }
     >
       <Routes>
+        {/* Public site & Meta verification legal pages */}
+        <Route element={<PublicLayout isAuthenticated={isAuthenticated} />}>
+          <Route
+            path="/"
+            element={
+              isAuthenticated ? (
+                <Navigate to="/launches" replace />
+              ) : (
+                <LandingPage isAuthenticated={false} />
+              )
+            }
+          />
+          <Route path="/home" element={<LandingPage isAuthenticated={isAuthenticated} />} />
+          <Route path="/about" element={<LandingPage isAuthenticated={isAuthenticated} />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/terms-of-service" element={<TermsPage />} />
+          <Route path="/data-deletion" element={<DataDeletionPage />} />
+        </Route>
+
         {/* Auth routes */}
         <Route element={<AuthLayout />}>
           <Route path="/auth" element={<RegisterPage />} />
@@ -107,8 +147,7 @@ function AppRoutes() {
         <Route path="/integrations/google/callback" element={<GoogleWorkspaceCallbackPage />} />
 
         {/* Redirects */}
-        <Route path="/" element={<Navigate to="/launches" replace />} />
-        <Route path="*" element={<Navigate to="/launches" replace />} />
+        <Route path="*" element={<Navigate to={isAuthenticated ? '/launches' : '/home'} replace />} />
       </Routes>
     </Suspense>
   );

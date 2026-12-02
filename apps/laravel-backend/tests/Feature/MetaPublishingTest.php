@@ -80,6 +80,33 @@ class MetaPublishingTest extends TestCase
             && $request['media_type'] === 'TEXT' && $request['auto_publish_text'] === 'true');
     }
 
+    public function test_facebook_data_deletion_callback_verifies_signed_request_and_returns_status_url(): void
+    {
+        config([
+            'postiz.facebook_app_secret' => 'app-secret',
+            'postiz.frontend_url' => 'https://dashboard.example.test',
+        ]);
+
+        $payload = rtrim(strtr(base64_encode(json_encode([
+            'algorithm' => 'HMAC-SHA256',
+            'issued_at' => 1700000000,
+            'user_id' => '99887766',
+        ])), '+/', '-_'), '=');
+        $sig = rtrim(strtr(base64_encode(hash_hmac('sha256', $payload, 'app-secret', true)), '+/', '-_'), '=');
+
+        $this->postJson('/api/integrations/facebook/data-deletion', [
+            'signed_request' => 'invalid.'.$payload,
+        ])->assertForbidden();
+
+        $response = $this->postJson('/api/integrations/facebook/data-deletion', [
+            'signed_request' => $sig.'.'.$payload,
+        ])->assertOk();
+
+        $code = $response->json('confirmation_code');
+        $this->assertStringStartsWith('fb_del_', (string) $code);
+        $response->assertJsonPath('url', 'https://dashboard.example.test/data-deletion?code='.$code);
+    }
+
     private function state(array $owner, string $provider): array
     {
         $url = $this->getJson('/api/integrations/social/'.$provider, $owner)->assertOk()->assertJsonPath('directConnect', false)->json('url');

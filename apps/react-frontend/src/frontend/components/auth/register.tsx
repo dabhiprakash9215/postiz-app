@@ -230,17 +230,15 @@ export function RegisterAfter({
                 )}
                 &nbsp;
                 <a
-                  href={`https://postiz.com/terms`}
+                  href="/terms"
                   className="text-btnText font-[500] hover:text-[#FF5B1F] underline"
-                  rel="nofollow"
                 >
                   {t('terms_of_service', 'Terms of Service')}
                 </a>
                 &nbsp;
                 {t('and', 'and')}&nbsp;
                 <a
-                  href={`https://postiz.com/privacy`}
-                  rel="nofollow"
+                  href="/privacy-policy"
                   className="text-btnText font-[500] hover:text-[#FF5B1F] underline"
                 >
                   {t('privacy_policy', 'Privacy Policy')}

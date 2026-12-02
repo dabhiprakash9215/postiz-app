@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { MantineWrapper } from '@gitroom/react/helpers/mantine.wrapper';
 import { Toaster } from '@gitroom/react/toaster/toaster';
 import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
@@ -14,9 +14,27 @@ export default function AuthLayout() {
         <ReturnUrlComponent />
         <AttributionComponent />
         <div className="flex flex-col py-[36px] px-[24px] lg:px-[44px] flex-1 lg:w-[540px] lg:flex-none rounded-[24px] text-btnText bg-newBgColorInner border border-newBorder shadow-card">
-          <div className="w-full max-w-[420px] mx-auto justify-center gap-[24px] h-full flex flex-col">
-            <LogoTextComponent />
-            <div className="flex"><Outlet /></div>
+          <div className="w-full max-w-[420px] mx-auto justify-between gap-[24px] h-full flex flex-col">
+            <div className="my-auto flex flex-col gap-[24px]">
+              <Link to="/home" className="w-fit">
+                <LogoTextComponent />
+              </Link>
+              <div className="flex"><Outlet /></div>
+            </div>
+            <div className="pt-[16px] border-t border-newBorder flex flex-wrap items-center justify-center gap-x-[16px] gap-y-[6px] text-[12px] text-textItemBlur">
+              <Link to="/home" className="hover:text-[#FF5B1F] transition-colors">
+                Home
+              </Link>
+              <Link to="/privacy-policy" className="hover:text-[#FF5B1F] transition-colors">
+                Privacy Policy
+              </Link>
+              <Link to="/terms" className="hover:text-[#FF5B1F] transition-colors">
+                Terms of Service
+              </Link>
+              <Link to="/data-deletion" className="hover:text-[#FF5B1F] transition-colors">
+                Data Deletion
+              </Link>
+            </div>
           </div>
         </div>
         <div className="flex-1 pt-[56px] px-[24px] hidden lg:flex flex-col items-center">
@@ -27,7 +45,7 @@ export default function AuthLayout() {
           <div className="text-center text-[34px] xl:text-[38px] leading-[1.2] font-[700] tracking-[-0.025em] text-btnText max-w-[660px]">
             Over <span className="text-[#FF5B1F]">20,000+</span> Entrepreneurs use
             <br />
-            Postiz To Grow Their Social Presence
+            Socialite To Grow Their Social Presence
           </div>
           <TestimonialComponent />
         </div>

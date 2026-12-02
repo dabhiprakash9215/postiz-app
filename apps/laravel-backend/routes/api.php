@@ -44,6 +44,7 @@ Route::post('media-widget/upload', [MediaController::class, 'widgetUpload'])->mi
 Route::get('media-widget/status', [MediaController::class, 'widgetStatus']);
 Route::get('integrations/public/connect/{token}', [IntegrationController::class, 'getConnectLink']);
 Route::post('integrations/public/connect/{token}', [IntegrationController::class, 'startConnectLink'])->middleware('throttle:30,1');
+Route::post('integrations/facebook/data-deletion', [IntegrationController::class, 'facebookDataDeletion'])->middleware('throttle:30,1');
 Route::post('stripe', [BillingController::class, 'webhook']);
 Route::post('payment/{provider}', [BillingController::class, 'webhook']);
 Route::get('public/posts/{id}', [PublicApiController::class, 'publicPostPreview']);

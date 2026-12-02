@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { env } from '../env';
 
-const PUBLIC_PATHS = [
+const PUBLIC_PREFIXES = [
   '/auth',
   '/p/',
   '/provider/',
@@ -12,13 +12,26 @@ const PUBLIC_PATHS = [
   '/integrations/connect/',
 ];
 
+const PUBLIC_EXACT_PATHS = [
+  '/',
+  '/home',
+  '/about',
+  '/privacy',
+  '/privacy-policy',
+  '/terms',
+  '/terms-of-service',
+  '/data-deletion',
+];
+
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
 export function useAuthGuard() {
   const navigate = useNavigate();
   const location = useLocation();
   const [status, setStatus] = useState<AuthStatus>('loading');
-  const isPublic = PUBLIC_PATHS.some((p) => location.pathname.startsWith(p));
+  const isPublic =
+    PUBLIC_EXACT_PATHS.includes(location.pathname) ||
+    PUBLIC_PREFIXES.some((p) => location.pathname.startsWith(p));
 
   useEffect(() => {
     let cancelled = false;
