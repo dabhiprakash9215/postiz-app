@@ -144,7 +144,7 @@ export default function App() {
       disableImageCompression={false}
       disableXAnalytics={false}
       sentryDsn={env.SENTRY_DSN}
-      extensionId={env.EXTENSION_ID}
+      extensionId=""
       googleAdsId={env.GTM_ID}
       googleAdsTrialTracking=""
       language="en"

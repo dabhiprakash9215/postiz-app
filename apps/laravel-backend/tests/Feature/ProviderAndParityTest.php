@@ -170,20 +170,6 @@ class ProviderAndParityTest extends TestCase
         $this->getJson('/api/integrations/moltbook/status?apiKey=mb-key-1', $auth)
             ->assertOk()->assertJsonPath('claimed', true);
 
-        $jwtHeader = rtrim(strtr(base64_encode('{"alg":"HS256","typ":"JWT"}'), '+/', '-_'), '=');
-        $jwtPayload = rtrim(strtr(base64_encode(json_encode([
-            'integrationId' => $channel->id,
-            'organizationId' => $org,
-            'internalId' => $channel->account_id,
-            'provider' => 'telegram',
-        ])), '+/', '-_'), '=');
-        $jwtSig = rtrim(strtr(base64_encode(hash_hmac('sha256', $jwtHeader.'.'.$jwtPayload, config('postiz.jwt_secret'), true)), '+/', '-_'), '=');
-
-        $this->postJson('/api/integrations/extension-refresh', [
-            'jwt' => $jwtHeader.'.'.$jwtPayload.'.'.$jwtSig,
-            'cookies' => base64_encode('[{"name":"sid","value":"abc"}]'),
-        ])->assertOk()->assertJsonPath('success', true);
-
         // Post parity: find-slot, separate-posts, comments + resolve, missing, release-id, old, debug-export
         $slot = $this->getJson('/api/posts/find-slot/'.$channel->id, $auth)->assertOk()->json('date');
         $this->assertNotEmpty($slot);

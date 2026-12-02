@@ -16,7 +16,6 @@
     "dev:laravel": "cd apps/laravel-backend && php artisan serve --host=127.0.0.1 --port=8000",
     "build": "npm --prefix apps/react-frontend run build",
     "build:frontend": "npm --prefix apps/react-frontend run build",
-    "build:extension": "rm -rf apps/extension/dist && pnpm --filter ./apps/extension run build",
     "start:prod:frontend": "npm --prefix apps/react-frontend run preview",
     "publish-sdk": "pnpm run --filter ./apps/sdk publish",
     "test:laravel": "cd apps/laravel-backend && php vendor/bin/phpunit --do-not-cache-result",

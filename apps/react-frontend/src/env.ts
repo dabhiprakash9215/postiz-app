@@ -17,7 +17,6 @@ export const env = {
   get TELEGRAM_BOT_NAME() { return import.meta.env.VITE_TELEGRAM_BOT_NAME || ''; },
   get NEYNAR_CLIENT_ID() { return import.meta.env.VITE_NEYNAR_CLIENT_ID || ''; },
   get APPLE_CLIENT_ID() { return import.meta.env.VITE_APPLE_CLIENT_ID || ''; },
-  get EXTENSION_ID() { return import.meta.env.VITE_EXTENSION_ID || ''; },
   get GTM_ID() { return import.meta.env.VITE_GTM_ID || ''; },
   get SENTRY_DSN() { return import.meta.env.VITE_SENTRY_DSN || ''; },
   get RECAPTCHA_SITE_KEY() { return import.meta.env.VITE_RECAPTCHA_SITE_KEY || ''; },

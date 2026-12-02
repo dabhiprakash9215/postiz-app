@@ -386,37 +386,6 @@ class IntegrationController
         return response()->json(['url' => $channel->authorizationUrl($state), 'state' => $state]);
     }
 
-    public function extensionRefresh(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'jwt' => ['required', 'string', 'max:4096'],
-            'cookies' => ['required', 'string', 'max:65535'],
-        ]);
-        $secret = (string) config('postiz.jwt_secret');
-        $parts = explode('.', $data['jwt']);
-        abort_unless(count($parts) === 3 && $secret !== '', 401, 'Invalid token');
-
-        $sig = rtrim(strtr(base64_encode(hash_hmac('sha256', $parts[0].'.'.$parts[1], $secret, true)), '+/', '-_'), '=');
-        abort_unless(hash_equals($sig, $parts[2]), 401, 'Invalid token');
-        $payload = json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true);
-        abort_unless(
-            is_array($payload) && ! empty($payload['integrationId']) && ! empty($payload['organizationId'])
-            && ! isset($payload['timeLimit']) && ! isset($payload['expires']),
-            400,
-            'Invalid token payload'
-        );
-
-        $connection = SocialConnection::query()
-            ->where('organization_id', $payload['organizationId'])
-            ->findOrFail($payload['integrationId']);
-        $connection->update([
-            'additional_settings' => ['cookies' => base64_decode($data['cookies'], true) ?: $data['cookies']],
-            'refresh_needed' => false,
-        ]);
-
-        return response()->json(['success' => true]);
-    }
-
     public function begin(Request $request): JsonResponse
     {
         abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);

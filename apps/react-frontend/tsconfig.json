@@ -20,7 +20,7 @@
     "strictNullChecks": false,
     "baseUrl": ".",
     "paths": {
-      "@gitroom/frontend/*": ["../frontend/src/*"],
+      "@gitroom/frontend/*": ["./src/frontend/*"],
       "@gitroom/helpers/*": ["../../libraries/helpers/src/*"],
       "@gitroom/react/*": ["../../libraries/react-shared-libraries/src/*"],
       "@gitroom/plugins/*": ["../../libraries/plugins/src/*"],

@@ -10,7 +10,7 @@ import React, {
 import { clsx } from 'clsx';
 import { useFormContext } from 'react-hook-form';
 import dayjs from 'dayjs';
-import { useShowPostSelector } from '../../../../apps/frontend/src/components/post-url-selector/post.url.selector';
+import { useShowPostSelector } from '@gitroom/frontend/components/post-url-selector/post.url.selector';
 import { TranslatedLabel } from '../translation/translated-label';
 
 export const Canonical: FC<

@@ -8,10 +8,10 @@ export default defineConfig({
       include: /\.[jt]sx$/,
     }),
   ],
-  publicDir: '../frontend/public',
+  publicDir: 'public',
   resolve: {
     alias: {
-      '@gitroom/frontend': path.resolve(__dirname, '../frontend/src'),
+      '@gitroom/frontend': path.resolve(__dirname, './src/frontend'),
       '@gitroom/react': path.resolve(__dirname, '../../libraries/react-shared-libraries/src'),
       '@gitroom/helpers': path.resolve(__dirname, '../../libraries/helpers/src'),
       '@gitroom/plugins': path.resolve(__dirname, '../../libraries/plugins/src'),
