@@ -1,1 +1,0 @@
-import{j as e,M as a}from"./index-Dt50l-Sk.js";const o=()=>e.jsx("div",{className:"bg-newBgColorInner p-[20px] flex flex-1 flex-col gap-[15px] transition-all",children:e.jsx(a,{setMedia:()=>{},closeModal:()=>{},standalone:!0})});function t(){return e.jsx(o,{})}export{t as default};
