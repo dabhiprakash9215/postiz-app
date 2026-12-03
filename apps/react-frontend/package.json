@@ -13,7 +13,8 @@
     "js-cookie": "^3.0.5",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "react-router-dom": "^7.6.1"
+    "react-router-dom": "^7.6.1",
+    "react-tooltip": "^5.26.2"
   },
   "devDependencies": {
     "@babel/plugin-proposal-decorators": "^7.29.7",
