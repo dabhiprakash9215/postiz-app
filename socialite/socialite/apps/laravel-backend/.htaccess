@@ -1,3 +1,0 @@
-# Use public/ as the document root. Deny direct access through a parent Apache site.
-RewriteEngine On
-RewriteRule ^(?!public(?:/|$)) - [F,L]
