@@ -22,11 +22,25 @@ abstract class InstagramChannel extends OAuthChannel implements Comments
 
     public function attachmentError(int $count): ?string
     {
-        return $count === 0 ? 'Attach at least one image for Instagram.' : null;
+        return $count === 0 ? 'Attach at least one image for Instagram.' : $this->mediaConfigurationError();
+    }
+
+    private function mediaConfigurationError(): ?string
+    {
+        if (! extension_loaded('gd')) {
+            return 'Enable PHP GD on the server to publish Instagram images.';
+        }
+
+        return $this->media->base() === null
+            ? 'Set INSTAGRAM_MEDIA_URL to the public HTTPS origin serving the Instagram media endpoint.'
+            : null;
     }
 
     public function publish(Post $post): array
     {
+        if ($error = $this->mediaConfigurationError()) {
+            throw new PublishException($error, retryable: false);
+        }
         if (! $this->enabled()) {
             throw new PublishException('Instagram publishing is unavailable in the server configuration.', retryable: false);
         }

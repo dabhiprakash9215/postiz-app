@@ -22,10 +22,10 @@ export const DropFiles: FC<{
     },
   });
   return (
-    <div {...getRootProps()} className={clsx("relative", props.className)}>
+    <div {...getRootProps()} className={clsx('relative', props.className)}>
       {isDragActive && (
-        <div className="absolute start-0 top-0 w-full h-full bg-black/90 flex items-center justify-center z-[200] animate-normalFadeIn">
-          {t('drag_n_drop_some_files_here', 'Drag n drop some files here')}
+        <div className="pointer-events-none absolute inset-0 z-[200] flex items-center justify-center rounded-[16px] border-2 border-dashed border-[#E55426] bg-newBgColorInner/95 px-5 text-center text-[17px] font-semibold text-textColor" role="status">
+          {t('drop_files_to_upload', 'Drop files to upload')}
         </div>
       )}
       {props.children}

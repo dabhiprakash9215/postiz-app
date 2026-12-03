@@ -8,7 +8,7 @@ import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { MediaBox } from '@gitroom/frontend/components/media/media.component';
+import { MediaBox, mediaLibraryDimensions } from '@gitroom/frontend/components/media/media.component';
 const postUrlEmitter = new EventEmitter();
 
 export const MediaSettingsLayout = () => {
@@ -412,9 +412,7 @@ export const MediaComponentInner: FC<{
                         title: 'Media Library',
                         askClose: false,
                         closeOnEscape: true,
-                        fullScreen: true,
-                        size: 'calc(100% - 80px)',
-                        height: 'calc(100% - 80px)',
+                        ...mediaLibraryDimensions,
                         children: (close) => (
                           <MediaBox
                             type="image-static"

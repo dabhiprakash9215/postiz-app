@@ -384,10 +384,12 @@ export const ContinueIntegration: FC<{
             {t('configure_your_channel', 'Configure Your Channel')}
           </h1>
           <p className="text-[13.5px] text-textItemBlur max-w-[380px]">
-            {t(
-              'select_the_page_or_account',
-              `Select the ${providerDisplayName} page or account you want to connect.`
-            )}
+            {provider === 'instagram'
+              ? t('select_instagram_accounts_to_connect', 'Choose one or more Instagram accounts to connect.')
+              : t(
+                  'select_the_page_or_account',
+                  `Select the ${providerDisplayName} page or account you want to connect.`
+                )}
           </p>
         </div>
 

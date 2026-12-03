@@ -15,7 +15,7 @@ class InstagramPublishingTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_facebook_login_selects_a_connected_professional_account_and_publishes_a_carousel(): void
+    public function test_facebook_login_connects_multiple_instagram_accounts_and_publishes_a_carousel(): void
     {
         $this->configure();
         config(['postiz.instagram_facebook_enabled' => true, 'postiz.facebook_app_id' => 'facebook-fixture',
@@ -26,6 +26,8 @@ class InstagramPublishingTest extends TestCase
             $base.'me/accounts?*' => Http::response(['data' => [
                 ['id' => '111', 'name' => 'Connected page', 'access_token' => 'page-token', 'tasks' => ['CREATE_CONTENT'],
                     'instagram_business_account' => ['id' => '222', 'username' => 'fixture_instagram']],
+                ['id' => '112', 'name' => 'Second connected page', 'access_token' => 'second-page-token', 'tasks' => ['CREATE_CONTENT'],
+                    'instagram_business_account' => ['id' => '223', 'username' => 'second_instagram']],
                 ['id' => '999', 'name' => 'Other page', 'access_token' => 'other-token', 'tasks' => ['CREATE_CONTENT']],
             ]]),
             $base.'222/media' => Http::sequence()->push(['id' => '301'])->push(['id' => '302'])->push(['id' => '303']),
@@ -38,12 +40,31 @@ class InstagramPublishingTest extends TestCase
         $owner = $this->account('instagram-business@example.test');
         $oauth = $this->authorization($owner, 'instagram');
         $selection = $this->postJson('/api/integrations/social-connect/instagram', $oauth, $owner)->assertOk()
-            ->assertJsonCount(1, 'pages')->assertJsonPath('pages.0.pageId', '111')->json('id');
-        $this->postJson('/api/integrations/provider/'.$selection.'/connect', ['id' => '999', 'pageId' => '999'], $owner)->assertUnprocessable();
-        $channel = $this->postJson('/api/integrations/provider/'.$selection.'/connect', ['id' => '222', 'pageId' => '111'], $owner)->assertOk()->json('id');
+            ->assertJsonCount(2, 'pages')->assertJsonPath('pages.0.pageId', '111')->json('id');
+        $connect = '/api/integrations/provider/'.$selection.'/connect';
+        $this->postJson($connect, ['pages' => ['222', '999']], $owner)->assertUnprocessable();
+        $this->assertDatabaseMissing('social_connections', ['provider' => 'instagram', 'account_id' => '222']);
+        $response = $this->postJson($connect, ['pages' => ['222', '223']], $owner)
+            ->assertOk()->assertJsonCount(2, 'connectedIds');
+        $channel = $response->json('id');
         $this->assertSame('page-token', SocialConnection::findOrFail($channel)->access_token);
+        $second = SocialConnection::findOrFail($response->json('connectedIds.1'));
+        $this->assertSame('223', $second->account_id);
+        $this->assertSame('second-page-token', $second->access_token);
         $images = [$this->image($owner), $this->image($owner)];
-        $this->postJson('/api/posts', $this->postPayload($channel, 'now', $images), $owner)->assertOk()->assertJsonPath('0.releaseId', '401');
+        $payload = $this->postPayload($channel, 'now', $images);
+        $payload['posts'][0]['group'] = 'InstagramMediaCheck';
+
+        config(['postiz.instagram_media_url' => 'https://127.0.0.1:8000']);
+        $message = 'Set INSTAGRAM_MEDIA_URL to the public HTTPS origin serving the Instagram media endpoint.';
+        $this->postJson('/api/posts/valid', $payload, $owner)->assertOk()->assertJsonPath('0.errors', $message);
+        $this->postJson('/api/posts', $payload, $owner)->assertUnprocessable()->assertJsonPath('message', $message);
+        $this->assertDatabaseMissing('posts', ['social_connection_id' => $channel]);
+        $this->postJson('/api/posts', array_replace($payload, ['type' => 'draft']), $owner)
+            ->assertOk()->assertJsonPath('0.state', 'DRAFT');
+
+        config(['postiz.instagram_media_url' => 'https://api.example.test']);
+        $this->postJson('/api/posts', $payload, $owner)->assertOk()->assertJsonPath('0.releaseId', '401');
         Http::assertSent(fn (Request $request) => $request->url() === $base.'222/media' && $request->hasHeader('Authorization', 'Bearer page-token')
             && ($request['media_type'] ?? null) === 'CAROUSEL' && $request['children'] === '301,302');
         Http::assertSent(fn (Request $request) => $request->url() === $base.'222/media_publish' && $request['creation_id'] === '303');

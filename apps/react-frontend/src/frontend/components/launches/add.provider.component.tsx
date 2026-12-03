@@ -800,6 +800,11 @@ export const AddProviderComponent: FC<{
                   )}
                 >
                   {item.name}
+                  {item.identifier === 'instagram' && (
+                    <div className="mt-1 text-[11px] font-normal text-textItemBlur">
+                      {t('instagram_via_facebook_login', 'Uses Facebook Login')}
+                    </div>
+                  )}
                   {!!item.toolTip && !isMobile && (
                     <svg
                       width="15"

@@ -13,8 +13,19 @@ class InstagramMedia
     public function base(): ?string
     {
         $base = rtrim((string) config('postiz.instagram_media_url'), '/');
+        if (! extension_loaded('gd') || ! filter_var($base, FILTER_VALIDATE_URL) || ! preg_match('~\Ahttps://[a-z0-9.-]+(?::[0-9]{1,5})?\z~i', $base)) {
+            return null;
+        }
 
-        return extension_loaded('gd') && filter_var($base, FILTER_VALIDATE_URL) && preg_match('~\Ahttps://[a-z0-9.-]+(?::[0-9]{1,5})?\z~i', $base) ? $base : null;
+        $host = rtrim(strtolower(parse_url($base, PHP_URL_HOST)), '.');
+        if (! str_contains($host, '.') || str_ends_with($host, '.localhost')) {
+            return null;
+        }
+        if (filter_var($host, FILTER_VALIDATE_IP) && ! filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE)) {
+            return null;
+        }
+
+        return $base;
     }
 
     public function url(Post $post, Media $media): string

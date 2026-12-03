@@ -47,7 +47,6 @@ import {
   InsertMediaIcon,
   DesignMediaIcon,
   VerticalDividerIcon,
-  NoMediaIcon,
   TrashIcon,
 } from '@gitroom/frontend/components/ui/icons';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
@@ -55,14 +54,20 @@ import { useShallow } from 'zustand/react/shallow';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { useDebounce } from 'use-debounce';
 const Polonto = dynamic(
-  () => import('@gitroom/frontend/components/launches/polonto')
+  () => import('@gitroom/frontend/components/launches/polonto'),
+  { loading: () => <LoadingComponent width={36} height={36} /> }
 );
 const showModalEmitter = new EventEmitter();
-// on phones the media library takes the whole screen
-export const mediaLibrarySize = () =>
-  window.matchMedia('(max-width: 1025px)').matches
-    ? '100%'
-    : 'calc(100% - 80px)';
+const designMediaModalOptions = {
+  askClose: false,
+  closeOnEscape: true,
+  fullScreen: true,
+  removeLayout: true,
+};
+export const mediaLibraryDimensions = {
+  size: 'min(960px, calc(100vw - 32px))',
+  height: 'min(560px, calc(100dvh - 100px))',
+};
 export const Pagination: FC<{
   current: number;
   totalPages: number;
@@ -188,9 +193,7 @@ export const ShowMediaBoxModal: FC = () => {
         title: t('media_library', 'Media Library'),
         askClose: false,
         closeOnEscape: true,
-        fullScreen: true,
-        size: mediaLibrarySize(),
-        height: mediaLibrarySize(),
+        ...mediaLibraryDimensions,
         children: (close) => (
           <MediaBox
             setMedia={(media) => cCallback(media[0])}
@@ -217,7 +220,7 @@ export const MediaBox: FC<{
   standalone?: boolean;
   type?: 'image' | 'image-static' | 'video';
   closeModal: () => void;
-}> = ({ type, standalone, setMedia }) => {
+}> = ({ type, standalone, setMedia, closeModal }) => {
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebounce(search, 300);
@@ -240,19 +243,19 @@ export const MediaBox: FC<{
   );
   const [selected, setSelected] = useState([]);
   const t = useT();
-  const uploaderRef = useRef<any>(null);
+  const uploaderRef = useRef<HTMLInputElement>(null);
   const mediaDirectory = useMediaDirectory();
   const [loading, setLoading] = useState(false);
 
+  const allowedFileTypes = {
+    image: 'image/*',
+    'image-static': 'image/jpeg,image/png',
+    video: 'video/mp4',
+  };
+  const acceptedFiles = type ? allowedFileTypes[type] : 'image/*,video/mp4';
+
   const uppy = useUppyUploader({
-    allowedFileTypes:
-      type == 'image'
-        ? 'image/*'
-        : type == 'image-static'
-        ? 'image/jpeg,image/png'
-        : type == 'video'
-        ? 'video/mp4'
-        : 'image/*,video/mp4',
+    allowedFileTypes: acceptedFiles,
     onUploadSuccess: async (arr) => {
       await mutate();
       if (standalone) {
@@ -300,8 +303,8 @@ export const MediaBox: FC<{
     }
     // @ts-ignore
     setMedia(selected);
-    modals.closeCurrent();
-  }, [selected]);
+    closeModal();
+  }, [selected, setMedia, standalone, closeModal]);
 
   const addToUpload = useCallback(
     async (e: ChangeEvent<HTMLInputElement>) => {
@@ -455,9 +458,11 @@ export const MediaBox: FC<{
   const btn = useMemo(() => {
     return (
       <button
+        type="button"
         disabled={loading}
-        onClick={() => uploaderRef?.current?.click()}
-        className="relative cursor-pointer bg-btnSimple changeColor flex gap-[8px] h-[44px] px-[18px] justify-center items-center rounded-[8px]"
+        aria-busy={loading}
+        onClick={() => uploaderRef.current?.click()}
+        className="relative flex h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#C73E13] px-[16px] text-[14px] font-semibold text-white transition-colors hover:bg-[#A83210] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C73E13] disabled:cursor-wait"
       >
         {loading ? (
           <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
@@ -466,21 +471,30 @@ export const MediaBox: FC<{
         ) : (
           <PlusIcon size={14} />
         )}
-        <div className={loading ? 'invisible' : undefined}>{t('upload', 'Upload')}</div>
+        <span className={loading ? 'opacity-0' : undefined}>{t('upload_files', 'Upload files')}</span>
       </button>
     );
   }, [t, loading]);
 
+  const visibleMedia: Media[] = (data?.results || []).filter((media: Media) => {
+    if (type === 'video') return hasExtension(media.path, 'mp4');
+    if (type === 'image') return !hasExtension(media.path, 'mp4');
+    if (type === 'image-static') {
+      return ['jpg', 'jpeg', 'png'].some((extension) => hasExtension(media.path, extension));
+    }
+    return true;
+  });
+  const isEmpty = !isLoading && visibleMedia.length === 0;
+  const showToolbar = isLoading || !!data?.results?.length || !!search;
+
   return (
-    <DropFiles disabled={loading} className="flex flex-col flex-1" onDrop={dragAndDrop}>
-      <div className="flex flex-col flex-1">
+    <DropFiles disabled={loading} className="flex min-h-0 flex-1 flex-col" onDrop={dragAndDrop}>
+      <div className="flex min-h-0 flex-1 flex-col gap-[14px]">
+        <input type="file" ref={uploaderRef} onChange={addToUpload} className="hidden" multiple />
         <div
           className={clsx(
-            'flex items-center gap-[12px] mobile:flex-wrap',
-            !isLoading &&
-              !data?.results?.length &&
-              !debouncedSearch &&
-              'hidden'
+            'flex shrink-0 items-center gap-[12px] mobile:flex-wrap',
+            !showToolbar && 'hidden'
           )}
         >
           <div className="flex-1 mobile:basis-full">
@@ -488,29 +502,15 @@ export const MediaBox: FC<{
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label={t('search_media_by_name', 'Search by file name')}
               placeholder={t('search_media_by_name', 'Search by file name')}
               className="w-full h-[44px] px-[14px] rounded-[10px] bg-newBgColorInner border border-newTableBorder text-[14px] outline-none focus:border-[#FF5B1F] focus:ring-2 focus:ring-[#FF5B1F]/15 transition-all"
             />
           </div>
-          <input
-            type="file"
-            ref={uploaderRef}
-            onChange={addToUpload}
-            className="hidden"
-            multiple={true}
-          />
-          <div className={clsx('flex gap-[8px]', !standalone && 'mobile:hidden')}>
+          <div className={clsx('flex gap-[8px]', isEmpty && 'hidden', !standalone && 'mobile:hidden')}>
             {btn}
             <ThirdPartyMediaLibrary onImported={() => mutate()} />
           </div>
-          {!standalone && !!data?.results?.length && (
-            <div className="hidden mobile:block basis-full text-[14px] font-[600]">
-              {t(
-                'select_or_upload_pictures_max_1gb',
-                'Select or upload pictures (maximum 1 GB per upload).'
-              )}
-            </div>
-          )}
           {!!selected.length && (
             <div
               onClick={deleteSelected}
@@ -523,9 +523,8 @@ export const MediaBox: FC<{
         </div>
         <div
           className={clsx(
-            'w-full pointer-events-none relative mt-[5px] mb-[5px]',
-            // phones only keep the upload progress while there is something to show
-            !loading && !uploadInfo && 'mobile:hidden'
+            'relative w-full shrink-0 pointer-events-none',
+            !loading && !uploadInfo && 'hidden'
           )}
         >
           <div className="w-full h-[46px] overflow-hidden absolute left-0 bg-newBgColorInner uppyChange">
@@ -545,49 +544,40 @@ export const MediaBox: FC<{
         </div>
         <div
           className={clsx(
-            'flex-1 relative',
-            !isLoading &&
-              !data?.results?.length &&
-              'bg-newTextColor/[0.02] rounded-[12px]'
+            'relative flex min-h-[180px] flex-1 flex-col overflow-y-auto rounded-[16px] scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner',
+            isEmpty && 'border border-dashed border-[#E45B2F]/50 bg-[#FF5B1F]/[0.035]'
           )}
         >
           <div
             className={clsx(
-              'absolute -left-[3px] -top-[3px] withp3 h-full overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner mobile:-left-[6px] mobile:-top-[6px] mobile:!w-[calc(100%+12px)] mobile:!h-[calc(100%+12px)]',
-              !isLoading &&
-                !data?.results?.length &&
-                'flex justify-center items-center gap-[20px] flex-col'
+              isEmpty
+                ? 'm-auto flex w-full max-w-[420px] flex-col items-center px-5 py-6 text-center'
+                : 'absolute inset-0 grid auto-rows-max grid-cols-[repeat(auto-fill,minmax(134px,1fr))] gap-3 overflow-y-auto p-[3px] mobile:grid-cols-2'
             )}
           >
-            {!isLoading && !data?.results?.length && (
+            {isEmpty && (
               <>
-                <NoMediaIcon />
-                <div className="text-[20px] font-[600]">
+                <div aria-hidden="true" className="mb-4 flex h-[58px] w-[58px] items-center justify-center rounded-[18px] border border-[#FF5B1F]/20 bg-[#FF5B1F]/10 text-[#E55426]">
+                  <InsertMediaIcon size={28} />
+                </div>
+                <p className="text-[21px] font-semibold tracking-[-0.025em] text-textColor mobile:text-[18px]">
                   {debouncedSearch
                     ? t(
                         'no_media_match_search',
                         'No media matches your search'
                       )
-                    : t(
-                        'you_dont_have_any_media_yet',
-                        "You don't have any media yet"
-                      )}
-                </div>
-                <div className="whitespace-pre-line text-newTextColor/[0.6] text-center">
-                  {t(
-                    'select_or_upload_pictures_max_1gb',
-                    'Select or upload pictures (maximum 1 GB per upload).'
-                  )}{' '}
-                  {'\n'}
-                  {t(
-                    'you_can_drag_drop_pictures',
-                    'You can also drag & drop pictures.'
-                  )}
-                </div>
-                <div className="forceChange flex gap-[8px] mobile:w-full mobile:max-w-[300px] mobile:child:flex-1">
+                    : t('no_media_available', 'No media available')}
+                </p>
+                <p className="mt-1 text-[14px] leading-5 text-textItemBlur">
+                  {t('drop_media_or_upload', 'Drag and drop files here, or upload from your device.')}
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
                   {btn}
                   <ThirdPartyMediaLibrary onImported={() => mutate()} />
                 </div>
+                <p className="mt-3 text-[12px] text-textItemBlur">
+                  {t('media_upload_limit', 'Up to 1 GB per upload.')}
+                </p>
               </>
             )}
             {isLoading && (
@@ -595,7 +585,7 @@ export const MediaBox: FC<{
                 {[...new Array(16)].map((_, i) => (
                   <div
                     className={clsx(
-                      'px-[3px] py-[3px] mobile:p-[6px] float-left rounded-[6px] cursor-pointer w8-max mobile:!w-1/2 mobile:!max-w-[50%] aspect-square'
+                      'aspect-square rounded-[10px]'
                     )}
                     key={i}
                   >
@@ -604,23 +594,10 @@ export const MediaBox: FC<{
                 ))}
               </>
             )}
-            {data?.results
-              ?.filter((f: any) => {
-                if (type === 'video') {
-                  return hasExtension(f.path, 'mp4');
-                } else if (type === 'image') {
-                  return !hasExtension(f.path, 'mp4');
-                } else if (type === 'image-static') {
-                  return ['jpg', 'jpeg', 'png'].some((ext) =>
-                    hasExtension(f.path, ext)
-                  );
-                }
-                return true;
-              })
-              .map((media: any) => (
+            {visibleMedia.map((media) => (
                 <div
                   className={clsx(
-                    'group px-[3px] py-[3px] mobile:p-[6px] float-left rounded-[6px] w8-max mobile:!w-1/2 mobile:!max-w-[50%] aspect-square',
+                    'group min-w-0 rounded-[10px] aspect-square',
                     !standalone && 'cursor-pointer'
                   )}
                   key={media.id}
@@ -704,26 +681,32 @@ export const MediaBox: FC<{
           />
         )}
         {!standalone && (
-          <div className="flex justify-end mt-[32px] gap-[8px] mobile:flex-col mobile:mt-[16px] mobile:gap-[12px]">
-            {!isLoading && !!data?.results?.length && (
+          <div className={clsx(
+            'flex shrink-0 justify-end gap-2 border-t border-newBorder pt-[14px] mobile:flex-col',
+            isEmpty && selected.length === 0 && 'mobile:hidden'
+          )}>
+            {!isLoading && !isEmpty && (
               <div className="hidden mobile:flex gap-[8px] mobile:child:flex-1">
                 {btn}
                 <ThirdPartyMediaLibrary onImported={() => mutate()} />
               </div>
             )}
             <button
-              onClick={() => modals.closeCurrent()}
-              className="cursor-pointer h-[52px] px-[20px] items-center justify-center border border-newTextColor/10 flex rounded-[10px] mobile:hidden"
+              type="button"
+              onClick={closeModal}
+              className="flex h-[42px] cursor-pointer items-center justify-center rounded-[10px] border border-newBorder px-[16px] text-[14px] font-medium text-textColor transition-colors hover:bg-boxHover mobile:hidden"
             >
               {t('cancel', 'Cancel')}
             </button>
-            {!isLoading && !!data?.results?.length && (
+            {!isLoading && (!isEmpty || selected.length > 0) && (
               <button
-                onClick={standalone ? () => {} : addMedia}
+                type="button"
+                onClick={addMedia}
                 disabled={selected.length === 0}
-                className="cursor-pointer text-white disabled:opacity-70 disabled:cursor-not-allowed h-[48px] px-[24px] font-[600] items-center justify-center bg-[#FF5B1F] hover:bg-[#E84B14] shadow-[0_6px_18px_-4px_rgba(255,91,31,0.42)] flex rounded-full transition-all mobile:h-[44px] mobile:disabled:opacity-100 mobile:disabled:bg-btnSimple mobile:disabled:text-textItemBlur"
+                className="flex h-[42px] cursor-pointer items-center justify-center rounded-[10px] bg-[#C73E13] px-[16px] text-[14px] font-semibold text-white transition-colors hover:bg-[#A83210] disabled:cursor-not-allowed disabled:bg-boxFocused disabled:text-textItemBlur"
               >
                 {t('add_selected_media', 'Add selected media')}
+                {selected.length > 0 && ` (${selected.length})`}
               </button>
             )}
           </div>
@@ -836,9 +819,7 @@ export const MultiMediaComponent: FC<{
       title: t('media_library', 'Media Library'),
       askClose: false,
       closeOnEscape: true,
-      fullScreen: true,
-      size: mediaLibrarySize(),
-      height: mediaLibrarySize(),
+      ...mediaLibraryDimensions,
       children: (close) => (
         <MediaBox
           setMedia={changeMedia}
@@ -866,15 +847,13 @@ export const MultiMediaComponent: FC<{
   const designMedia = useCallback(() => {
     if (!!user?.tier?.ai && !dummy) {
       modals.openModal({
-        askClose: false,
-        title: t('design_media', 'Design Media'),
-        size: '80%',
+        ...designMediaModalOptions,
         children: (close) => (
           <Polonto setMedia={changeMedia} closeModal={close} />
         ),
       });
     }
-  }, [changeMedia, t]);
+  }, [changeMedia, dummy, modals, user?.tier?.ai]);
 
   return (
     <>
@@ -1071,14 +1050,18 @@ export const MediaComponent: FC<{
   const modals = useModals();
   const mediaDirectory = useMediaDirectory();
 
+  const changeMedia = useCallback((m: { path: string; id: string }[]) => {
+    setCurrentMedia(m[0]);
+    onChange({
+      target: {
+        name,
+        value: m[0],
+      },
+    });
+  }, [name, onChange]);
   const showDesignModal = useCallback(() => {
     modals.openModal({
-      title: t('media_editor', 'Media Editor'),
-      askClose: false,
-      closeOnEscape: true,
-      fullScreen: true,
-      size: 'calc(100% - 80px)',
-      height: 'calc(100% - 80px)',
+      ...designMediaModalOptions,
       children: (close) => (
         <Polonto
           width={width}
@@ -1088,24 +1071,13 @@ export const MediaComponent: FC<{
         />
       ),
     });
-  }, [t]);
-  const changeMedia = useCallback((m: { path: string; id: string }[]) => {
-    setCurrentMedia(m[0]);
-    onChange({
-      target: {
-        name,
-        value: m[0],
-      },
-    });
-  }, []);
+  }, [changeMedia, height, modals, width]);
   const showModal = useCallback(() => {
     modals.openModal({
       title: t('media_library', 'Media Library'),
       askClose: false,
       closeOnEscape: true,
-      fullScreen: true,
-      size: mediaLibrarySize(),
-      height: mediaLibrarySize(),
+      ...mediaLibraryDimensions,
       children: (close) => (
         <MediaBox setMedia={changeMedia} closeModal={close} type={type} />
       ),

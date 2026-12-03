@@ -83,7 +83,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const fetch = useFetch();
   const { copilotEnabled } = useVariables();
   const ref = useRef(null);
-  const newPostGroup = useRef<string | null>(null);
+  const newPostGroups = useRef(new Map<string, string>());
   const existingData = useExistingData();
   const [loading, setLoading] = useState(false);
   const toaster = useToaster();
@@ -717,15 +717,25 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       const integrationById = (id: string) =>
         selectedIntegrations.find((p) => p.integration.id === id);
 
-      const group = existingData.group || (newPostGroup.current ??= makeId(10));
+      const groupForChannel = (id: string) => {
+        const existingGroup = existingPosts.find(
+          (post) => post.integration === id
+        )?.group;
+        if (existingGroup) {
+          return existingGroup;
+        }
+
+        // Keep each new channel's group stable if the save is retried.
+        const group = newPostGroups.current.get(id) ?? makeId(20);
+        newPostGroups.current.set(id, group);
+        return group;
+      };
 
       const posts = allValues.map((post: any) => ({
         integration: {
           id: post.id,
         },
-        // every channel of an existing post updates its own post
-        group:
-          existingPosts.find((p) => p.integration === post.id)?.group || group,
+        group: groupForChannel(post.id),
         ...(channelDates[post.id]
           ? {
               date: channelDates[post.id].utc().format('YYYY-MM-DDTHH:mm:ss'),
@@ -927,10 +937,15 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               body: JSON.stringify({ ...data, ...request }),
             });
 
-            if (!response.ok) {
+            const result = await response.json().catch(() => null);
+            const failedChannel = Array.isArray(result)
+              ? result.find((post) => typeof post?.error === 'string')
+              : undefined;
+            if (!response.ok || failedChannel) {
               if (response.status !== 402) {
-                const { message, group: savedGroup } = await response.json().catch(() => ({}));
-                saved = saved || typeof savedGroup === 'string';
+                const message = failedChannel?.error ?? result?.message;
+                saved = saved || !!failedChannel ||
+                  typeof result?.group === 'string' || Array.isArray(result?.posts);
                 toaster.show(
                   typeof message === 'string'
                     ? message
@@ -977,6 +992,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       current,
       integrations,
       selectedIntegrations,
+      existingPosts,
       addEditSets,
       dummy,
       shortlinkPreferenceData,

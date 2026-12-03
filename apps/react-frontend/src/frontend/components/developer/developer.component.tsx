@@ -7,7 +7,7 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useDecisionModal, useModals } from '@gitroom/frontend/components/layout/new-modal';
 import {
   MediaBox,
-  mediaLibrarySize,
+  mediaLibraryDimensions,
 } from '@gitroom/frontend/components/media/media.component';
 import copy from 'copy-to-clipboard';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -104,9 +104,7 @@ export const DeveloperComponent: FC = () => {
       title: t('media_library', 'Media Library'),
       askClose: false,
       closeOnEscape: true,
-      fullScreen: true,
-      size: mediaLibrarySize(),
-      height: mediaLibrarySize(),
+      ...mediaLibraryDimensions,
       children: (close: () => void) => (
         <MediaBox
           setMedia={changeMedia}

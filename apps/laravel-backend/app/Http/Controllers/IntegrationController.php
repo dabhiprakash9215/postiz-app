@@ -27,6 +27,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -550,10 +551,10 @@ class IntegrationController
                     return [];
                 }
             }
-            $channels = [];
-            foreach ($selectedIds as $selected) {
-                $channels[] = $this->saveDirectConnection($request, $pending['provider'], $adapter->pageCredentials($credentials, $pages[$selected]));
-            }
+            $channels = DB::transaction(fn () => array_map(
+                fn ($selected) => $this->saveDirectConnection($request, $pending['provider'], $adapter->pageCredentials($credentials, $pages[$selected])),
+                $selectedIds,
+            ));
             Cache::forget($key);
 
             return $channels;

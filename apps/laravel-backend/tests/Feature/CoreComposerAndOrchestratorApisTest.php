@@ -62,8 +62,8 @@ class CoreComposerAndOrchestratorApisTest extends TestCase
         $payload = [
             'type' => 'draft',
             'posts' => [
-                ['integration' => ['id' => $telegram->id], 'value' => [['content' => 'Hello Telegram']]],
-                ['integration' => ['id' => $discord->id], 'value' => [['content' => 'Hello Discord']]],
+                ['integration' => ['id' => $telegram->id], 'group' => 'TelegramDraft', 'value' => [['content' => 'Hello Telegram']]],
+                ['integration' => ['id' => $discord->id], 'group' => 'DiscordDraft', 'value' => [['content' => 'Hello Discord']]],
             ],
         ];
 
@@ -96,6 +96,10 @@ class CoreComposerAndOrchestratorApisTest extends TestCase
         $this->assertNotNull($firstPost->batch_id);
         $this->assertSame($firstPost->batch_id, $secondPost->batch_id);
 
+        $conflictingPayload = $payload;
+        $conflictingPayload['posts'][1]['group'] = 'TelegramDraft';
+        $this->postJson('/api/posts', $conflictingPayload, $owner)->assertConflict();
+
         $this->getJson('/api/posts/group/'.$draft[0]['group'], $owner)
             ->assertOk()
             ->assertJsonPath('group', $draft[0]['group'])
@@ -114,6 +118,12 @@ class CoreComposerAndOrchestratorApisTest extends TestCase
             ->assertJsonPath('0.releaseId', '77')
             ->assertJsonPath('1.state', 'PUBLISHED')
             ->assertJsonPath('1.releaseId', '999000111222333444');
+
+        $this->postJson('/api/posts', $payload, $owner)
+            ->assertOk()
+            ->assertJsonPath('0.id', $draft[0]['id'])
+            ->assertJsonPath('1.id', $draft[1]['id']);
+        Http::assertSentCount(2);
 
         // Public API idempotency across multiple channels.
         $key = $this->getJson('/api/user/self', $owner)->assertOk()->json('publicApi');

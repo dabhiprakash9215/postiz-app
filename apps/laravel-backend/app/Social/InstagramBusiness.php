@@ -18,7 +18,12 @@ class InstagramBusiness extends InstagramChannel implements PageOAuth
 
     public function enabled(): bool
     {
-        return parent::enabled() && $this->facebook->enabled() && (bool) config('postiz.instagram_facebook_enabled');
+        $localFrontend = app()->environment('local')
+            && preg_match('~\Ahttp://(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?/?\z~i', (string) config('postiz.frontend_url')) === 1;
+
+        return (parent::enabled() || $localFrontend)
+            && $this->facebook->enabled()
+            && (bool) config('postiz.instagram_facebook_enabled');
     }
 
     public function authorizationUrl(string $state): string
@@ -45,6 +50,10 @@ class InstagramBusiness extends InstagramChannel implements PageOAuth
                 'id' => $id, 'pageId' => $page['id'], 'name' => $name, 'username' => $name,
                 'picture' => ['data' => ['url' => '/no-picture.jpg']], 'access_token' => $page['access_token'],
             ];
+        }
+
+        if ($accounts === []) {
+            throw new PublishException('No linked Instagram professional account was found. Link Instagram to your Facebook Page, then reconnect and grant access to that Page and Instagram account.', retryable: false);
         }
 
         return array_values($accounts);
