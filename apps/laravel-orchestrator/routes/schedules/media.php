@@ -2,7 +2,6 @@
 
 use App\Services\Media\Clipping\ClippingService;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Schedule;
 
 // A clipping whose workflow was cancelled (or failed before it could close the
 // record) is closed and refunded, as the stale check of the NestJS service did.
@@ -19,4 +18,4 @@ Artisan::command('media:close-abandoned-clippings {--limit=50}', function (Clipp
     return 0;
 })->purpose('Close and refund clippings whose workflow is gone');
 
-Schedule::command('media:close-abandoned-clippings')->everyTenMinutes()->withoutOverlapping(10);
+$cron->command('orchestrator-close-clippings', 'media:close-abandoned-clippings');

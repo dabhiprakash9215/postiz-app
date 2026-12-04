@@ -26,6 +26,30 @@ php artisan serve --host=127.0.0.1 --port=8093
 
 Use `php artisan db:seed` to create a sample user, organization and membership in a local or testing environment. The demo user has no password. Run `composer test` against a dedicated, migrated development or test database. The tests exercise the endpoints, membership relationships, and database uniqueness constraints.
 
+## Razorpay billing
+
+Workspace access requires a captured ₹199 payment. Each payment unlocks 30 days of service for the workspace and its members. Workspace admins can purchase access again after it expires. Renewal is manual.
+
+1. Set `POSTIZ_RAZORPAY_REQUIRED=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in the Laravel environment. If you run the orchestrator separately, give it the same `POSTIZ_RAZORPAY_REQUIRED` and `RAZORPAY_KEY_ID` values so its jobs check the same payment mode.
+2. Apply the migrations and seed the plan from `apps/laravel-backend`. The plan seeder can run repeatedly and works in production.
+
+   ```sh
+   composer install --no-dev --optimize-autoloader
+   php artisan migrate --force
+   php artisan db:seed --class=BillingPlanSeeder --force
+   ```
+
+3. Enable automatic payment capture in the Razorpay Dashboard. Set the webhook URL to `https://<api-host>/api/payment/razorpay`, use the same webhook secret as Laravel, and subscribe to `payment.authorized`, `payment.failed`, `payment.captured` and `refund.processed`.
+4. Sign in as a workspace admin in the React app and open Billing. Use Razorpay test keys to verify checkout before switching to live keys. Test-mode payments do not grant access in live mode.
+
+Workspace admins can view their selected workspace's billing history. Other members can view payments they originally created in that workspace. Payment activity and PDF receipts remain available when access expires. Console super admins can open **Razorpay payments** from **Billing & Revenue** to view activity, email delivery status and receipts for any workspace.
+
+The admin **Orders** and **Activity logs** tabs share filters with the analytics and PDF report. Dates use IST and can refer to order creation, payment capture, full refund or activity. The report includes totals for every matching order, separated by live/test mode and currency, with up to 150 detail rows in each section. Use a narrower filter to export the remaining details.
+
+Set the public `FRONTEND_URL` on the API for the receipt links. Configure Laravel's SMTP settings on the orchestrator and run its scheduler against the same database. Captures and full refunds queue a transactional email for the admin who created the order, with an active workspace admin as fallback. For a one-off delivery run, use `php artisan notifications:send-emails` from `apps/laravel-orchestrator`. [Laravel mail configuration](https://laravel.com/docs/12.x/mail)
+
+If a payment is captured but the checkout window closes before confirmation, use **Refresh payment status**. The Razorpay access check is enabled by default. Self-hosted installations that use the previous billing behavior can set `POSTIZ_RAZORPAY_REQUIRED=false`.
+
 ## Connect the Next.js frontend
 
 Set the frontend's `NEXT_PUBLIC_BACKEND_URL` and `BACKEND_INTERNAL_URL` to the Laravel API base, such as `http://localhost:8093/api`, for a Phase 2 preview. Set `FRONTEND_URL=http://localhost:4200` and `POSTIZ_SECURE_COOKIES=false` in the Laravel `.env` for that local preview. Use the same hostname in the frontend and API URLs so the Next.js request proxy sees the browser cookies. Rebuild or restart Next.js after updating its environment.

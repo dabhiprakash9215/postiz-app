@@ -2,6 +2,8 @@
 
 return [
     'frontend_url' => env('FRONTEND_URL'),
+    'admin_url' => env('ADMIN_CONSOLE_URL'),
+    'admin_email_verification' => env('ADMIN_CONSOLE_EMAIL_VERIFICATION', false),
     'disable_registration' => (bool) env('DISABLE_REGISTRATION', false),
     'auth_mail' => (bool) env('POSTIZ_AUTH_EMAIL', false),
     'cookie_domain' => env('POSTIZ_COOKIE_DOMAIN'),
@@ -100,4 +102,8 @@ return [
     'cloudflare_bucket_url' => env('CLOUDFLARE_BUCKET_URL'),
     'stripe_secret_key' => env('STRIPE_SECRET_KEY'),
     'stripe_webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    'razorpay_required' => env('POSTIZ_RAZORPAY_REQUIRED', true),
+    'razorpay_key_id' => env('RAZORPAY_KEY_ID'),
+    'razorpay_key_secret' => env('RAZORPAY_KEY_SECRET'),
+    'razorpay_webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
 ];

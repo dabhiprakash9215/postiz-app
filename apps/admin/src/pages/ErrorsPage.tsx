@@ -1,158 +1,144 @@
 import { useState } from 'react';
-import { Code2, Search, X } from 'lucide-react';
+import { AlertTriangle, Eye, Search, X } from 'lucide-react';
+import {
+  buttonClass,
+  DataTable,
+  fieldClass,
+  Pagination,
+  panelClass,
+  QueryState,
+} from '@/components/ConsoleData';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/StatusBadge';
-import { MOCK_ERRORS, type ErrorLogRecord } from '@/data/mockAdminData';
-import { cn } from '@/lib/utils';
+import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { formatDate, type Page, useConsoleQuery } from '@/lib/console';
 
-const PLATFORMS = ['All', 'Facebook', 'Instagram', 'LinkedIn', 'X', 'YouTube'] as const;
+interface ErrorRow {
+  id: string;
+  platform: string | null;
+  workspace: string | null;
+  handle: string | null;
+  message: string;
+  state: string;
+  at: string | null;
+}
 
 export default function ErrorsPage() {
-  const [platform, setPlatform] = useState<string>('All');
-  const [query, setQuery] = useState('');
-  const [inspectItem, setInspectItem] = useState<ErrorLogRecord | null>(null);
-
-  const rows = MOCK_ERRORS.filter((row) => {
-    const matchPlatform = platform === 'All' || row.platform === platform;
-    const q = query.trim().toLowerCase();
-    const matchQuery =
-      !q ||
-      row.message.toLowerCase().includes(q) ||
-      row.handle.toLowerCase().includes(q) ||
-      row.workspace.toLowerCase().includes(q) ||
-      row.code.toLowerCase().includes(q);
-    return matchPlatform && matchQuery;
-  });
+  const { user } = useAdminAuth();
+  const [provider, setProvider] = useState('');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<ErrorRow>();
+  const query = useConsoleQuery<Page<ErrorRow>>('errors', { provider, q: filter, page });
+  const data = query.data;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="space-y-6">
       <PageHeader
         badge="Diagnostics"
         title="Publishing Error Logs"
-        description="Inspect OAuth expirations, rate-limit notices, and Graph API responses across channels."
+        description="Investigate failed publishing attempts by platform."
       />
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search error code, handle, or message..."
-            className="h-9 w-full rounded-xl border border-line bg-canvas pl-9 pr-3 text-xs font-medium text-ink outline-none focus:border-brand"
-          />
-        </div>
+      <form
+        className={panelClass + ' flex flex-wrap items-center gap-3 p-4'}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setFilter(search.trim());
+          setPage(1);
+        }}
+      >
+        <select
+          aria-label="Filter by platform"
+          className={fieldClass + ' max-w-52 font-semibold'}
+          value={provider}
+          onChange={(event) => {
+            setProvider(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All platforms</option>
+          {[...new Set([...(data?.providers ?? []), ...(provider ? [provider] : [])])].map(
+            (item) => (
+              <option key={item}>{item}</option>
+            )
+          )}
+        </select>
 
-        <div className="flex flex-wrap gap-1.5">
-          {PLATFORMS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setPlatform(item)}
-              className={cn(
-                'rounded-full border px-3.5 py-1 text-xs font-bold transition-colors',
-                platform === item
-                  ? 'border-brand bg-brand text-white'
-                  : 'border-line bg-canvas text-muted hover:text-ink'
-              )}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-line bg-canvas text-[11px] font-bold uppercase tracking-wider text-muted">
-                <th className="px-5 py-3.5">Platform / Channel</th>
-                <th className="px-5 py-3.5">Severity</th>
-                <th className="px-5 py-3.5">Message</th>
-                <th className="px-5 py-3.5">Occurred</th>
-                <th className="px-5 py-3.5 text-right">Payload</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.map((row) => (
-                <tr key={row.id} className="hover:bg-canvas/60">
-                  <td className="px-5 py-4 align-top">
-                    <div className="text-xs font-bold text-ink">{row.platform}</div>
-                    <div className="text-xs text-muted">
-                      {row.handle} &middot; {row.workspace}
-                    </div>
-                  </td>
-                  <td className="px-5 py-4 align-top">
-                    <StatusBadge
-                      dot
-                      tone={
-                        row.severity === 'Critical'
-                          ? 'danger'
-                          : row.severity === 'Auth Expired'
-                          ? 'warning'
-                          : 'info'
-                      }
-                    >
-                      {row.severity}
-                    </StatusBadge>
-                    <div className="mt-1 font-mono text-[11px] text-muted">{row.code}</div>
-                  </td>
-                  <td className="max-w-md px-5 py-4 align-top text-xs leading-relaxed text-ink">
-                    {row.message}
-                  </td>
-                  <td className="whitespace-nowrap px-5 py-4 align-top text-xs text-muted">
-                    {row.occurredAt}
-                  </td>
-                  <td className="px-5 py-4 align-top text-right">
-                    <button
-                      type="button"
-                      onClick={() => setInspectItem(row)}
-                      className="inline-flex items-center gap-1 rounded-full border border-line bg-canvas px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand/40 hover:text-brand"
-                    >
-                      <Code2 className="h-3.5 w-3.5" />
-                      Inspect
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Payload Modal */}
-      {inspectItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-ink/45 backdrop-blur-xs"
-            onClick={() => setInspectItem(null)}
-          />
-          <div className="relative z-10 w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-2xl space-y-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="text-base font-extrabold text-ink">
-                  {inspectItem.platform} &middot; {inspectItem.code}
-                </h3>
-                <p className="text-xs text-muted">{inspectItem.handle}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setInspectItem(null)}
-                className="rounded-lg p-1 text-muted hover:bg-canvas"
-              >
-                <X className="h-4 w-4" />
-              </button>
+        {user?.superAdmin && (
+          <>
+            <div className="relative flex-1 min-w-[220px] max-w-sm">
+              <Search
+                size={15}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
+              />
+              <input
+                className={fieldClass + ' pl-9'}
+                aria-label="Search errors"
+                placeholder="Post ID, handle, or message"
+                maxLength={120}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
             </div>
-            <p className="rounded-xl border border-line bg-canvas p-3 text-xs text-ink">
-              {inspectItem.message}
-            </p>
-            <pre className="overflow-x-auto rounded-xl bg-[#141417] p-4 font-mono text-xs text-emerald-300">
-              {JSON.stringify(inspectItem.payload, null, 2)}
-            </pre>
+            <button className={buttonClass}>Search</button>
+          </>
+        )}
+      </form>
+
+      <QueryState query={query}>
+        {data && (
+          <>
+            <DataTable
+              columns={['Platform', 'Workspace', 'Error', 'Updated', 'Details']}
+              empty="No publishing errors match these filters."
+              rows={data.items.map((row) => ({
+                id: row.id,
+                cells: [
+                  <StatusBadge dot tone="danger">
+                    {row.platform ?? 'Unknown'}
+                  </StatusBadge>,
+                  <span className="font-medium text-ink">{row.workspace ?? '—'}</span>,
+                  <span className="block max-w-md truncate text-ink">{row.message}</span>,
+                  <span className="text-xs text-muted">{formatDate(row.at)}</span>,
+                  <button className={buttonClass} onClick={() => setSelected(row)}>
+                    <Eye size={13} /> Inspect
+                  </button>,
+                ],
+              }))}
+            />
+            <Pagination page={data.page} pages={data.pages} onChange={setPage} />
+          </>
+        )}
+      </QueryState>
+
+      {selected && (
+        <section
+          className={panelClass + ' space-y-3 border-rose-500/30 p-6'}
+          aria-label="Error details"
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600">
+                <AlertTriangle size={17} />
+              </div>
+              <div>
+                <h2 className="font-extrabold text-ink">Error details</h2>
+                <p className="font-mono text-[11px] text-muted">
+                  {selected.id} &middot; {selected.state} &middot;{' '}
+                  {selected.handle ?? selected.platform ?? 'Unknown'}
+                </p>
+              </div>
+            </div>
+            <button className={buttonClass} onClick={() => setSelected(undefined)}>
+              <X size={14} /> Close
+            </button>
           </div>
-        </div>
+          <p className="break-words rounded-xl border border-line bg-canvas p-4 text-sm leading-relaxed text-ink">
+            {selected.message}
+          </p>
+        </section>
       )}
     </div>
   );

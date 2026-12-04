@@ -16,6 +16,8 @@ class DatabaseSeeder extends Seeder
             throw new RuntimeException('Demo seed data is limited to local and testing environments.');
         }
 
+        $this->call(BillingPlanSeeder::class);
+
         DB::transaction(function (): void {
             $organization = Organization::firstOrCreate(['name' => 'Postiz Demo Workspace']);
             $user = User::firstOrCreate(

@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Models\SocialConnection;
 use App\Orchestrator\Engine\Step;
 use App\Orchestrator\Engine\Workflow;
+use App\Services\Billing\RazorpayBilling;
 use App\Social\DirectChannels;
 use App\Social\PublishSettings;
 use Illuminate\Support\Carbon;
@@ -32,12 +33,12 @@ class RunAutopost extends Workflow
     // NestJS findFreeDateTime without posting times: minutes after midnight UTC.
     private const SLOTS = [120, 400, 700];
 
-    public function __construct(private FeedReader $feeds, private DirectChannels $directChannels) {}
+    public function __construct(private FeedReader $feeds, private DirectChannels $directChannels, private RazorpayBilling $billing) {}
 
     public function handle(OrchestratorJob $job): Step
     {
         $autopost = AutoPost::query()->where('organization_id', $job->organization_id)->find($job->payload['autopost_id'] ?? null);
-        if (! $autopost || ! $autopost->active) {
+        if (! $autopost || ! $autopost->active || ! $this->billing->allows($autopost->organization_id)) {
             return Step::complete();
         }
 

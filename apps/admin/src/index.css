@@ -5,11 +5,11 @@
 
   --color-brand: #ff5b1f;
   --color-brand-hover: #e84b14;
-  --color-canvas: #faf6f2;
+  --color-canvas: #f8f5f1;
   --color-surface: #ffffff;
-  --color-ink: #141417;
+  --color-ink: #131316;
   --color-muted: #6b6560;
-  --color-line: #ede6e0;
+  --color-line: #eae3dc;
 }
 
 @layer base {
@@ -18,13 +18,40 @@
     font-family: var(--font-sans);
     background-color: var(--color-canvas);
     color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  a[href] {
+    cursor: pointer;
   }
 }
 
 .dark {
-  --color-canvas: #111012;
-  --color-surface: #19181b;
-  --color-ink: #f7f4f0;
-  --color-muted: #a19a93;
-  --color-line: #2a272b;
+  --color-canvas: #0d0d10;
+  --color-surface: #151519;
+  --color-ink: #f6f4f0;
+  --color-muted: #9e9790;
+  --color-line: #27252b;
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-muted) 28%, transparent);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-muted) 45%, transparent);
 }

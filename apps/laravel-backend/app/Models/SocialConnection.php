@@ -31,6 +31,11 @@ class SocialConnection extends Model
         return $this->belongsTo(Customer::class, 'customer_id');
     }
 
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
     public function scopeConnected(Builder $query): void
     {
         $query->where(function (Builder $connections): void {

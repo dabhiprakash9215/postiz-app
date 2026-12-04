@@ -374,6 +374,7 @@ class IntegrationController
     {
         $payload = Cache::get('postiz:connect-link:'.$token);
         abort_unless(is_array($payload) && ! empty($payload['organization_id']), 404, 'This connection link expired, please ask for a new one');
+        abort_unless(app(\App\Services\Billing\RazorpayBilling::class)->allows($payload['organization_id']), 402, 'This workspace needs an active Socialite plan.');
         $provider = $payload['provider'] ?? null;
         $channel = is_string($provider) ? $directChannels->find($provider) : null;
         abort_unless($channel instanceof OAuthChannel && $channel->enabled(), 400, 'Provider unavailable');

@@ -2,10 +2,12 @@
 
 namespace App\Social;
 
+use App\Admin\ConsoleSettings;
 use App\Ai\AiScheduledPosts;
 use App\Models\Post;
 use App\Models\ScheduledPublishJob;
 use App\Orchestration\Workflows;
+use App\Services\Billing\RazorpayBilling;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -68,6 +70,17 @@ class ScheduledPublishing
                 $job->delete();
 
                 return null;
+            }
+
+            if (! app(RazorpayBilling::class)->allows($post->organization_id)) {
+                $job->update([
+                    'status' => ScheduledPublishJob::QUEUED,
+                    'available_at' => now()->addMinutes(15),
+                    'lease_id' => null,
+                    'leased_until' => null,
+                ]);
+
+                return ['outcome' => 'deferred', 'attempts' => $job->attempts];
             }
 
             if ($job->attempts >= self::MAX_ATTEMPTS) {
@@ -239,7 +252,8 @@ class ScheduledPublishing
                 return 'retry';
             }
 
-            if (! $result['retryable'] || $job->attempts >= self::MAX_ATTEMPTS) {
+            if (! $result['retryable'] || $job->attempts >= self::MAX_ATTEMPTS
+                || ($result['retryAfter'] > 0 && ! app(ConsoleSettings::class)->enabled('autoRetry'))) {
                 $this->fail($post, $job, $result['error']);
 
                 return 'failed';

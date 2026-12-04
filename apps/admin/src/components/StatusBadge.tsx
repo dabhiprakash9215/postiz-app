@@ -3,12 +3,12 @@ import { cn } from '@/lib/utils';
 type BadgeTone = 'success' | 'warning' | 'danger' | 'neutral' | 'brand' | 'info';
 
 const TONE_MAP: Record<BadgeTone, string> = {
-  success: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
-  warning: 'bg-amber-500/10 text-amber-700 border-amber-500/20',
-  danger: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
-  neutral: 'bg-canvas text-muted border-line',
-  brand: 'bg-brand/10 text-brand border-brand/20',
-  info: 'bg-blue-500/10 text-blue-700 border-blue-500/20',
+  success: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-500/25',
+  warning: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-amber-500/25',
+  danger: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-rose-500/25',
+  neutral: 'bg-canvas text-muted ring-line',
+  brand: 'bg-brand/10 text-brand ring-brand/25',
+  info: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 ring-sky-500/25',
 };
 
 export function StatusBadge({
@@ -23,7 +23,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold',
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset',
         TONE_MAP[tone]
       )}
     >

@@ -2,7 +2,6 @@
 
 use App\Orchestrator\Publishing\RecoverMissingPosts;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('publishing:recover-missing', function (RecoverMissingPosts $recover): int {
     $ids = $recover->run();
@@ -12,4 +11,4 @@ Artisan::command('publishing:recover-missing', function (RecoverMissingPosts $re
 })->purpose('Queue scheduled posts of the last two days that have no publishing job');
 
 // missingPostWorkflow: an hourly sweep.
-Schedule::command('publishing:recover-missing')->hourly()->withoutOverlapping(30);
+$cron->command('orchestrator-recover-publishing', 'publishing:recover-missing');

@@ -175,6 +175,7 @@ class MediaController
         if (Cache::get('uploadSession:'.$ticket['sessionId']) !== $ticket['org']) {
             abort(401, 'Upload session expired');
         }
+        abort_unless(app(\App\Services\Billing\RazorpayBilling::class)->allows($ticket['org']), 402, 'This workspace needs an active Socialite plan.');
 
         return $ticket;
     }

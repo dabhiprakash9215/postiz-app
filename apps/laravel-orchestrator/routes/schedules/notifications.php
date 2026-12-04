@@ -3,7 +3,6 @@
 use App\Orchestrator\Notifications\Digest;
 use App\Orchestrator\Notifications\EmailSender;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Schedule;
 
 // The email sender and the digest are commands, not workflow jobs: the sender
 // paces itself through most of a minute, which a workflow step must not do.
@@ -32,10 +31,8 @@ Artisan::command('notifications:digest', function (Digest $digest): int {
 // other commands instead of delaying them.
 // Foreground with a short budget: shared hosts often disable proc_open, which
 // runInBackground needs, and the minute is shared with publishing.
-if (config('notifications.mail_background')) {
-    Schedule::command('notifications:send-emails', ['--seconds' => 50])->everyMinute()->withoutOverlapping(4)->runInBackground();
-} else {
-    Schedule::command('notifications:send-emails', ['--seconds' => config('notifications.mail_seconds')])->everyMinute()->withoutOverlapping(4);
-}
+$background = (bool) config('notifications.mail_background');
+$cron->command('orchestrator-send-email', 'notifications:send-emails',
+    ['--seconds' => $background ? 50 : config('notifications.mail_seconds')], $background);
 // Checked every five minutes so a digest leaves about an hour after its first item.
-Schedule::command('notifications:digest')->everyFiveMinutes()->withoutOverlapping(10);
+$cron->command('orchestrator-notification-digest', 'notifications:digest');

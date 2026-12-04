@@ -10,17 +10,21 @@ use App\Models\OrganizationMembership;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Policies\MembershipPolicy;
+use App\Services\Billing\RazorpayBilling;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class UserController
 {
-    public function self(Request $request, OrganizationApiKeys $apiKeys): Response
+    public function self(Request $request, OrganizationApiKeys $apiKeys, RazorpayBilling $billing): Response
     {
         $user = $request->user();
         $membership = $request->attributes->get('membership');
         $organization = $membership->organization;
-        $subscription = Subscription::query()->where('organization_id', $organization->id)->first();
+        $razorpay = $billing->required();
+        $payment = $razorpay ? $billing->activeOrder($organization->id) : null;
+        $subscription = $razorpay ? null : Subscription::query()->where('organization_id', $organization->id)->first();
+        $requiresPayment = $razorpay && ! $payment;
 
         return response()->json([
             'id' => $user->id,
@@ -33,16 +37,19 @@ class UserController
             'pictureId' => $user->picture_id,
             'activated' => $user->activated,
             'orgId' => $organization->id,
-            'totalChannels' => $subscription?->total_channels ?? 10000,
-            'tier' => $subscription?->subscription_tier ?? 'ULTIMATE',
+            'totalChannels' => $requiresPayment ? 0 : ($subscription?->total_channels ?? 10000),
+            'tier' => $requiresPayment ? 'FREE' : ($subscription?->subscription_tier ?? 'ULTIMATE'),
+            'billingProvider' => $razorpay ? 'razorpay' : null,
+            'requiresPayment' => $requiresPayment,
+            'billingAccessUntil' => $payment?->access_until?->toISOString(),
             'role' => $membership->role,
             'isLifetime' => (bool) ($subscription?->is_lifetime ?? false),
             'admin' => $user->is_super_admin,
             'impersonate' => false,
-            'isTrailing' => (bool) $organization->is_trailing,
-            'allowTrial' => (bool) $organization->allow_trial,
+            'isTrailing' => ! $razorpay && $organization->is_trailing,
+            'allowTrial' => ! $razorpay && $organization->allow_trial,
             'streakSince' => $organization->streak_since,
-            'publicApi' => MembershipPolicy::mayManageTeam($membership) ? $apiKeys->getOrCreate($organization) : '',
+            'publicApi' => ! $requiresPayment && MembershipPolicy::mayManageTeam($membership) ? $apiKeys->getOrCreate($organization) : '',
             'publicApiMode' => 'organization-key',
         ])->header('Cache-Control', 'no-store');
     }

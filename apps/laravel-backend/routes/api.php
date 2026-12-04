@@ -1,11 +1,18 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminCronController;
+use App\Http\Controllers\AdminManagementController;
+use App\Http\Controllers\AdminMonitoringController;
+use App\Http\Controllers\AdminSessionController;
+use App\Http\Middleware\AdminConsoleOrigin;
+use App\Http\Middleware\AuthenticateAdminConsole;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AutoPostController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\RazorpayController;
 use App\Http\Controllers\ClippingController;
 use App\Http\Controllers\CopilotController;
 use App\Http\Controllers\GmailController;
@@ -27,9 +34,14 @@ use App\Http\Controllers\TeamController;
 use App\Http\Controllers\ThirdPartyController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WebhookController;
+use App\Http\Controllers\WhatsAppChatbotController;
+use App\Http\Controllers\WhatsAppController;
+use App\Http\Controllers\WhatsAppOperationsController;
+use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\AuthenticateDashboard;
 use App\Http\Middleware\AuthenticatePublicApi;
 use App\Http\Middleware\CheckRequestOrigin;
+use App\Http\Middleware\RequirePaidWorkspace;
 use App\Http\Middleware\SelectOrganization;
 use App\Social\DirectChannels;
 use App\Social\InstagramMedia;
@@ -37,6 +49,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('health', [HealthController::class, 'health']);
 Route::get('ready', [HealthController::class, 'ready']);
+Route::get('whatsapp/webhook/{account}', [WhatsAppWebhookController::class, 'verify'])->whereUuid('account')->name('whatsapp.webhook');
+Route::post('whatsapp/webhook/{account}', [WhatsAppWebhookController::class, 'receive'])->whereUuid('account');
 Route::get('instagram-media/{post}/{media}', [InstagramMedia::class, 'show'])
     ->whereUuid(['post', 'media'])->middleware('signed:relative')->name('instagram.media');
 Route::get('signed-media/{post}/{media}', [MediaController::class, 'signedMedia'])
@@ -47,7 +61,8 @@ Route::get('integrations/public/connect/{token}', [IntegrationController::class,
 Route::post('integrations/public/connect/{token}', [IntegrationController::class, 'startConnectLink'])->middleware('throttle:30,1');
 Route::post('integrations/facebook/data-deletion', [IntegrationController::class, 'facebookDataDeletion'])->middleware('throttle:30,1');
 Route::post('stripe', [BillingController::class, 'webhook']);
-Route::post('payment/{provider}', [BillingController::class, 'webhook']);
+Route::post('payment/razorpay', [RazorpayController::class, 'webhook']);
+Route::post('payment/{provider}', [BillingController::class, 'webhook'])->where('provider', 'stripe');
 Route::get('public/posts/{id}', [PublicApiController::class, 'publicPostPreview']);
 Route::get('public/posts/{id}/comments', [PublicApiController::class, 'publicPostComments'])->whereUuid('id');
 
@@ -60,7 +75,7 @@ Route::prefix('oauth')->controller(OAuthServerController::class)->group(function
     Route::get('hubspot/callback', 'hubspotCallback');
 });
 
-Route::prefix('public/v1')->name('public.')->middleware(['throttle:90,1,postiz-public:', AuthenticatePublicApi::class])->group(function (): void {
+Route::prefix('public/v1')->name('public.')->middleware(['throttle:90,1,postiz-public:', AuthenticatePublicApi::class, RequirePaidWorkspace::class])->group(function (): void {
     Route::get('me', function (\Illuminate\Http\Request $request) {
         $organization = $request->attributes->get('organization');
 
@@ -108,6 +123,49 @@ Route::prefix('public/v1')->name('public.')->middleware(['throttle:90,1,postiz-p
     Route::post('credits/reset', [PublicApiController::class, 'resetCredits'])->name('credits.reset');
 });
 
+Route::prefix('console')->middleware(AdminConsoleOrigin::class)->group(function (): void {
+    Route::post('session', [AdminSessionController::class, 'login'])->middleware('throttle:12,1,console-login');
+    Route::post('session/verify', [AdminSessionController::class, 'verify'])->middleware('throttle:15,1,console-verify');
+    Route::delete('session', [AdminSessionController::class, 'logout'])->middleware('throttle:20,1,console-logout');
+    Route::post('invitations/accept', [AdminSessionController::class, 'acceptInvitation'])->middleware('throttle:8,1,console-accept');
+
+    Route::middleware([AuthenticateAdminConsole::class, 'throttle:180,1,console-read'])->group(function (): void {
+        Route::get('session', [AdminSessionController::class, 'show']);
+        Route::get('settings', [AdminManagementController::class, 'settings']);
+        Route::get('dashboard', [AdminMonitoringController::class, 'dashboard']);
+        Route::get('errors', [AdminMonitoringController::class, 'errors']);
+        Route::get('queues', [AdminMonitoringController::class, 'queues']);
+    });
+    Route::prefix('cron')->middleware([AuthenticateAdminConsole::class.':super', 'throttle:90,1,console-cron'])
+        ->controller(AdminCronController::class)->group(function (): void {
+            Route::get('/', 'index');
+            Route::get('runs', 'history');
+            Route::get('runs/{run}/log', 'runLog')->whereUuid('run');
+            Route::patch('{task}', 'update')->middleware('throttle:15,1,console-cron-update');
+            Route::post('{task}/run', 'requestRun')->middleware('throttle:10,1,console-cron-trigger');
+            Route::delete('{task}/run', 'cancelRun')->middleware('throttle:10,1,console-cron-cancel');
+        });
+    Route::get('whatsapp/channels', [WhatsAppOperationsController::class, 'adminChannels'])
+        ->middleware([AuthenticateAdminConsole::class.':super', 'throttle:90,1,console-whatsapp']);
+    Route::middleware([AuthenticateAdminConsole::class.':super', 'throttle:90,1,console-manage'])->controller(AdminManagementController::class)->group(function (): void {
+        Route::put('settings', 'updateSettings')->middleware('throttle:15,1,console-settings');
+        Route::get('users', 'users');
+        Route::post('invitations', 'invite')->middleware('throttle:5,1,console-invite');
+        Route::delete('operators/{id}', 'revokeOperator')->whereUuid('id')->middleware('throttle:5,1,console-revoke');
+        Route::post('workspaces/{id}/support-view', 'workspace')->whereUuid('id')->middleware('throttle:5,1,console-support');
+        Route::get('channels', 'channels');
+        Route::post('channels/{id}/authorization-check', 'verifyChannel')->whereUuid('id')->middleware('throttle:10,1,console-channel');
+        Route::get('billing/razorpay', 'razorpayPayments');
+        Route::get('billing/razorpay/activity', 'razorpayActivity');
+        Route::get('billing/razorpay/analytics', 'razorpayAnalytics');
+        Route::get('billing/razorpay/report', 'razorpayReport')->middleware('throttle:6,1');
+        Route::get('billing/razorpay/{id}/events', 'razorpayEvents')->whereUuid('id');
+        Route::get('billing/razorpay/{id}/receipt', 'razorpayReceipt')->whereUuid('id')->middleware('throttle:20,1');
+        Route::get('subscriptions', 'subscriptions');
+        Route::get('subscriptions/{id}/invoices', 'invoices')->whereUuid('id')->middleware('throttle:20,1,console-stripe');
+    });
+});
+
 Route::middleware(CheckRequestOrigin::class)->group(function (): void {
     Route::prefix('auth')->controller(AuthController::class)->group(function (): void {
         Route::get('can-register', 'canRegister');
@@ -126,6 +184,42 @@ Route::middleware(CheckRequestOrigin::class)->group(function (): void {
 
     Route::post('user/logout', [AuthController::class, 'logout']);
     Route::middleware(AuthenticateDashboard::class)->group(function (): void {
+        Route::middleware([SelectOrganization::class, 'throttle:120,1'])->prefix('whatsapp')->group(function (): void {
+            Route::controller(WhatsAppController::class)->group(function (): void {
+                Route::get('accounts', 'index');
+                Route::post('accounts/discover', 'discover')->middleware('throttle:20,1');
+                Route::post('accounts', 'connect')->middleware('throttle:20,1');
+                Route::get('accounts/{account}/numbers', 'available')->whereUuid('account');
+                Route::post('accounts/{account}/numbers', 'addNumber')->whereUuid('account');
+                Route::delete('accounts/{account}', 'disconnect')->whereUuid('account');
+                Route::patch('numbers/{number}', 'updateNumber')->whereUuid('number');
+                Route::get('numbers/{number}/templates', 'templates')->whereUuid('number');
+                Route::post('numbers/{number}/templates', 'createTemplate')->whereUuid('number');
+                Route::get('contacts', 'contacts');
+                Route::post('contacts', 'saveContact');
+                Route::patch('contacts/{contact}', 'updateContact')->whereUuid('contact');
+                Route::get('contacts/{contact}/messages', 'messages')->whereUuid('contact');
+                Route::post('contacts/{contact}/messages', 'send')->whereUuid('contact');
+                Route::post('contacts/{contact}/notes', 'note')->whereUuid('contact');
+                Route::patch('contacts/{contact}/chatbot', 'chatbotHandoff')->whereUuid('contact');
+                Route::post('contacts/{contact}/media', 'sendMedia')->whereUuid('contact');
+                Route::get('contacts/{contact}/messages/{message}/media', 'downloadMedia')->whereUuid(['contact', 'message']);
+            });
+            Route::controller(WhatsAppOperationsController::class)->group(function (): void {
+                Route::get('numbers/{number}/operations', 'index')->whereUuid('number');
+                Route::post('numbers/{number}/campaigns', 'createCampaign')->whereUuid('number');
+                Route::patch('campaigns/{campaign}', 'updateCampaign')->whereUuid('campaign');
+                Route::post('numbers/{number}/automations', 'saveAutomation')->whereUuid('number');
+                Route::delete('automations/{automation}', 'deleteAutomation')->whereUuid('automation');
+            });
+            Route::controller(WhatsAppChatbotController::class)->prefix('numbers/{number}/chatbot')->group(function (): void {
+                Route::get('/', 'show')->whereUuid('number');
+                Route::put('/', 'save')->whereUuid('number');
+                Route::post('publish', 'publish')->whereUuid('number');
+                Route::post('pause', 'pause')->whereUuid('number');
+                Route::post('preview', 'preview')->whereUuid('number');
+            });
+        });
         Route::prefix('user')->controller(UserController::class)->group(function (): void {
             Route::get('organizations', 'organizations');
             Route::post('change-org', 'changeOrganization');
@@ -134,12 +228,12 @@ Route::middleware(CheckRequestOrigin::class)->group(function (): void {
             Route::post('personal', 'updatePersonal');
             Route::post('timezone', 'timezone');
             Route::get('self', 'self')->middleware(SelectOrganization::class);
-            Route::post('api-key/rotate', 'rotateApiKey')->middleware([SelectOrganization::class, 'throttle:10,1,postiz-key-rotation:']);
+            Route::post('api-key/rotate', 'rotateApiKey')->middleware([SelectOrganization::class, RequirePaidWorkspace::class, 'throttle:10,1,postiz-key-rotation:']);
             Route::get('email-notifications', 'emailNotifications');
             Route::post('email-notifications', 'updateEmailNotifications');
             Route::get('delete-account-info', 'deleteAccountInfo');
             Route::post('delete-account', 'deleteAccount');
-            Route::get('chatbase-token', 'chatbaseToken');
+            Route::get('chatbase-token', 'chatbaseToken')->middleware([SelectOrganization::class, RequirePaidWorkspace::class]);
             Route::get('impersonate', 'getImpersonate');
             Route::post('impersonate', 'setImpersonate');
             Route::post('switch', 'switchUser');
@@ -151,21 +245,21 @@ Route::middleware(CheckRequestOrigin::class)->group(function (): void {
             Route::get('/', 'approvedApps');
             Route::delete('{id}', 'revokeApprovedApp')->whereUuid('id');
         });
-        Route::middleware(SelectOrganization::class)->prefix('user/oauth-app')->controller(OAuthAppController::class)->group(function (): void {
+        Route::middleware([SelectOrganization::class, RequirePaidWorkspace::class])->prefix('user/oauth-app')->controller(OAuthAppController::class)->group(function (): void {
             Route::get('/', 'show');
             Route::post('/', 'store');
             Route::put('/', 'update');
             Route::delete('/', 'destroy');
             Route::post('rotate-secret', 'rotateSecret');
         });
-        Route::middleware(SelectOrganization::class)->prefix('settings/team')->controller(TeamController::class)->group(function (): void {
+        Route::middleware([SelectOrganization::class, RequirePaidWorkspace::class])->prefix('settings/team')->controller(TeamController::class)->group(function (): void {
             Route::get('/', 'index');
             Route::post('/', 'invite')->middleware('throttle:20,1');
             Route::post('add', 'addExistingMember')->middleware('throttle:20,1');
             Route::delete('{userId}', 'remove')->whereUuid('userId');
         });
 
-        Route::middleware(SelectOrganization::class)->group(function (): void {
+        Route::middleware([SelectOrganization::class, RequirePaidWorkspace::class])->group(function (): void {
             Route::get('analytics/{id}', [AnalyticsController::class, 'channel'])->whereUuid('id');
             Route::get('analytics/post/{id}', [AnalyticsController::class, 'post'])->whereUuid('id');
             Route::prefix('integrations')->controller(IntegrationController::class)->group(function (): void {
@@ -350,6 +444,18 @@ Route::middleware(CheckRequestOrigin::class)->group(function (): void {
             });
 
             Route::post('oauth/authorize', [OAuthServerController::class, 'approveOrDeny']);
+        });
+
+        Route::middleware(SelectOrganization::class)->group(function (): void {
+            Route::prefix('billing/razorpay')->controller(RazorpayController::class)->group(function (): void {
+                Route::get('/', 'status');
+                Route::post('order', 'order')->middleware('throttle:10,1');
+                Route::post('verify', 'verify')->middleware('throttle:20,1');
+                Route::post('refresh', 'refresh')->middleware('throttle:10,1');
+                Route::get('payments', 'payments');
+                Route::get('payments/{id}/events', 'paymentEvents')->whereUuid('id');
+                Route::get('payments/{id}/receipt', 'receipt')->whereUuid('id')->middleware('throttle:20,1');
+            });
 
             Route::prefix('billing')->controller(BillingController::class)->group(function (): void {
                 Route::get('/', 'current');

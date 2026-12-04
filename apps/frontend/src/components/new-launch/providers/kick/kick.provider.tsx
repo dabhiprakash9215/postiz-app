@@ -1,0 +1,14 @@
+import {
+  PostComment,
+  withProvider,
+} from '@/components/new-launch/providers/high.order.provider';
+
+export default withProvider({
+  postComment: PostComment.COMMENT,
+  comments: 'no-media',
+  minimumCharacters: [],
+  SettingsComponent: undefined,
+  CustomPreviewComponent: undefined,
+  dto: undefined,
+  maximumCharacters: 500,
+});

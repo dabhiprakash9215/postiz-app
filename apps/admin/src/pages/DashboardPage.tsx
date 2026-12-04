@@ -1,296 +1,328 @@
 import { useState } from 'react';
 import {
-  AlertCircle,
+  Activity,
   ArrowUpRight,
   Building2,
-  CheckCircle2,
-  CreditCard,
+  CircleAlert,
   Download,
+  Send,
   Share2,
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
+import { buttonClass, fieldClass, panelClass, QueryState } from '@/components/ConsoleData';
 import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/StatusBadge';
-import {
-  METRICS_BY_RANGE,
-  MOCK_ERRORS,
-  PLATFORM_BREAKDOWN,
-  PUBLISHING_VELOCITY,
-  SYSTEM_SERVICES,
-  type TimeRange,
-} from '@/data/mockAdminData';
-import { cn } from '@/lib/utils';
+import { formatDate, useConsoleQuery, useConsoleSettings } from '@/lib/console';
+
+interface Overview {
+  from: string;
+  to: string;
+  users: number;
+  workspaces: number;
+  channels: number;
+  published: number;
+  failed: number;
+  trend: { day: string; count: number }[];
+  platforms: { provider: string; count: number }[];
+  alerts: { id: string; platform: string | null; at: string | null }[];
+  services: { name: string; at: string | null; status: string }[];
+}
+
+function downloadSummary(data: Overview) {
+  const csv = [
+    ['From (UTC)', 'To (UTC)', 'Users', 'Workspaces', 'Channels', 'Published', 'Failed'],
+    [data.from, data.to, data.users, data.workspaces, data.channels, data.published, data.failed],
+  ]
+    .map((row) => row.join(','))
+    .join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'socialite-overview-' + data.to + '.csv';
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export default function DashboardPage() {
-  const [range, setRange] = useState<TimeRange>('30d');
-  const [hoveredDay, setHoveredDay] = useState<string | null>(null);
+  const [days, setDays] = useState(30);
+  const [hoveredDay, setHoveredDay] = useState<{ day: string; count: number } | null>(null);
+  const settings = useConsoleSettings();
+  const query = useConsoleQuery<Overview>(
+    'dashboard',
+    { days },
+    (settings.data?.settings.refreshIntervalSec ?? 30) * 1000
+  );
+  const data = query.data;
 
-  const metrics = METRICS_BY_RANGE[range];
-  const maxVelocity = Math.max(...PUBLISHING_VELOCITY.map((d) => d.published + d.scheduled));
+  const totals = data
+    ? [
+        { label: 'Users', value: data.users.toLocaleString(), icon: Users, tone: 'default' as const, hint: 'Registered accounts' },
+        { label: 'Workspaces', value: data.workspaces.toLocaleString(), icon: Building2, tone: 'blue' as const, hint: 'Active organizations' },
+        { label: 'Connected channels', value: data.channels.toLocaleString(), icon: Share2, tone: 'brand' as const, hint: 'Enabled social accounts' },
+        { label: 'Published posts', value: data.published.toLocaleString(), icon: Send, tone: 'emerald' as const, hint: `Last ${days} days` },
+        { label: 'Failed posts', value: data.failed.toLocaleString(), icon: CircleAlert, tone: 'rose' as const, hint: 'Requires review' },
+      ]
+    : [];
+
+  const maxTrend = Math.max(1, ...(data?.trend.map((point) => point.count) ?? []));
+  const totalPlatformChannels = Math.max(
+    1,
+    data?.platforms.reduce((acc, item) => acc + item.count, 0) ?? 1
+  );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="space-y-6">
       <PageHeader
-        badge="Executive Dashboard"
-        title="Socialite Operations Overview"
-        description="Real-time view of workspaces, social channel publishing velocity, and platform reliability."
+        badge="Telemetry"
+        title="Operations Overview"
+        description="Publishing performance, platform distribution, and scheduler status."
         actions={
-          <>
-            <div className="inline-flex rounded-full border border-line bg-surface p-1">
-              {(['7d', '30d', '90d'] as const).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setRange(item)}
-                  className={cn(
-                    'rounded-full px-3.5 py-1 text-xs font-bold uppercase transition-colors',
-                    range === item
-                      ? 'bg-brand text-white shadow-xs'
-                      : 'text-muted hover:text-ink'
-                  )}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => toast.success(`Exported ${range} executive summary CSV`)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90"
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Date range"
+              className={fieldClass + ' h-9 w-auto rounded-full py-1.5 pr-8 text-xs font-bold'}
+              value={days}
+              onChange={(event) => setDays(Number(event.target.value))}
             >
-              <Download className="h-3.5 w-3.5" />
-              Export Report
+              {[7, 30, 90].map((amount) => (
+                <option key={amount} value={amount}>
+                  Last {amount} days
+                </option>
+              ))}
+            </select>
+            <button
+              className={buttonClass + ' h-9 whitespace-nowrap'}
+              disabled={!data}
+              onClick={() => data && downloadSummary(data)}
+            >
+              <Download size={14} /> Export CSV
             </button>
-          </>
+          </div>
         }
       />
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <StatCard
-          label="Total Users"
-          value={metrics.users.value}
-          delta={metrics.users.delta}
-          icon={Users}
-          hint="Active platform accounts"
-        />
-        <StatCard
-          label="Workspaces"
-          value={metrics.workspaces.value}
-          delta={metrics.workspaces.delta}
-          icon={Building2}
-          tone="blue"
-          hint="Organizations created"
-        />
-        <StatCard
-          label="Channels"
-          value={metrics.channels.value}
-          delta={metrics.channels.delta}
-          icon={Share2}
-          tone="brand"
-          hint="Connected social pages"
-        />
-        <StatCard
-          label="Published Posts"
-          value={metrics.published.value}
-          delta={metrics.published.delta}
-          icon={CheckCircle2}
-          tone="emerald"
-          hint="Delivered on schedule"
-        />
-        <StatCard
-          label="Failure Rate"
-          value={metrics.failedRate.value}
-          delta={metrics.failedRate.delta}
-          icon={AlertCircle}
-          tone="rose"
-          hint="Down from last period"
-        />
-        <StatCard
-          label="Monthly Revenue"
-          value={metrics.mrr.value}
-          delta={metrics.mrr.delta}
-          icon={CreditCard}
-          tone="emerald"
-          hint="Active recurring billing"
-        />
-      </div>
-
-      {/* Main Analytics Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Weekly Publishing Chart */}
-        <div className="rounded-2xl border border-line bg-surface p-6 shadow-xs lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-ink">Publishing Velocity</h2>
-              <p className="text-xs text-muted">
-                Daily published vs queued posts across all workspaces
-              </p>
+      <QueryState query={query}>
+        {data && (
+          <>
+            {/* KPI Grid */}
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              {totals.map((item) => (
+                <StatCard
+                  key={item.label}
+                  label={item.label}
+                  value={item.value}
+                  icon={item.icon}
+                  tone={item.tone}
+                  hint={item.hint}
+                />
+              ))}
             </div>
-            <div className="flex items-center gap-4 text-xs font-semibold">
-              <span className="flex items-center gap-1.5 text-ink">
-                <span className="h-2.5 w-2.5 rounded-full bg-brand" />
-                Published
-              </span>
-              <span className="flex items-center gap-1.5 text-muted">
-                <span className="h-2.5 w-2.5 rounded-full bg-brand/30" />
-                Scheduled
-              </span>
-            </div>
-          </div>
 
-          <div className="mt-8 grid h-64 grid-cols-7 items-end gap-3 sm:gap-5">
-            {PUBLISHING_VELOCITY.map((day) => {
-              const total = day.published + day.scheduled;
-              const totalPct = Math.round((total / maxVelocity) * 100);
-              const pubPct = Math.round((day.published / total) * 100);
-              const active = hoveredDay === day.label;
-
-              return (
-                <div
-                  key={day.label}
-                  onMouseEnter={() => setHoveredDay(day.label)}
-                  onMouseLeave={() => setHoveredDay(null)}
-                  className="group relative flex h-full flex-col items-center justify-end gap-2.5"
-                >
-                  {active && (
-                    <div className="absolute -top-11 z-10 whitespace-nowrap rounded-xl border border-line bg-ink px-2.5 py-1 text-[11px] font-semibold text-white shadow-lg">
-                      {day.published.toLocaleString()} pub &middot; {day.scheduled} queue
-                    </div>
-                  )}
-
-                  <div className="flex h-full w-full max-w-[44px] items-end rounded-xl bg-canvas p-1">
-                    <div
-                      className="flex w-full flex-col justify-end overflow-hidden rounded-lg bg-brand/25 transition-all duration-300 group-hover:bg-brand/35"
-                      style={{ height: `${Math.max(18, totalPct)}%` }}
-                    >
-                      <div
-                        className="w-full rounded-t-md bg-brand transition-all duration-300"
-                        style={{ height: `${pubPct}%` }}
-                      />
-                    </div>
+            {/* Chart & Channel Share */}
+            <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
+              <section className={panelClass + ' p-6'}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold tracking-tight text-ink">
+                      Publishing Activity
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {data.from} to {data.to} &middot; UTC
+                    </p>
                   </div>
-                  <span className="text-xs font-bold text-muted group-hover:text-ink">
-                    {day.label}
-                  </span>
+                  <div className="flex items-center gap-2 rounded-full border border-line bg-canvas px-3 py-1 text-xs font-semibold text-ink">
+                    {hoveredDay ? (
+                      <>
+                        <span className="h-2 w-2 rounded-full bg-brand" />
+                        <span>{hoveredDay.day}:</span>
+                        <strong className="tabular-nums text-brand">
+                          {hoveredDay.count.toLocaleString()}
+                        </strong>
+                      </>
+                    ) : (
+                      <>
+                        <span className="h-2 w-2 rounded-full bg-brand" />
+                        <span>Peak:</span>
+                        <strong className="tabular-nums">{maxTrend.toLocaleString()}</strong>
+                      </>
+                    )}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
 
-        {/* Platform Breakdown */}
-        <div className="rounded-2xl border border-line bg-surface p-6 shadow-xs lg:col-span-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-ink">Channel Share</h2>
-              <p className="text-xs text-muted">Active connected integrations</p>
-            </div>
-            <Link
-              to="/channels"
-              className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
-            >
-              View all <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="mt-5 space-y-4">
-            {PLATFORM_BREAKDOWN.map((item) => (
-              <div key={item.name} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-ink">{item.name}</span>
-                  <span className="font-semibold text-muted">
-                    {item.count.toLocaleString()}{' '}
-                    <span className="text-emerald-600">({item.growth})</span>
-                  </span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-canvas">
+                <div className="relative mt-6">
+                  {/* Subtle Horizontal Grid Guides */}
                   <div
-                    className="h-full rounded-full transition-all"
-                    style={{ width: `${item.share * 2.2}%`, backgroundColor: item.color }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Grid: Recent Errors & Infrastructure Health */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-line bg-surface p-6 shadow-xs lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-ink">Recent Provider Alerts</h2>
-              <p className="text-xs text-muted">Latest token or rate-limit notices</p>
-            </div>
-            <Link
-              to="/errors"
-              className="text-xs font-bold text-brand hover:underline"
-            >
-              Open Error Console &rarr;
-            </Link>
-          </div>
-
-          <div className="space-y-2.5">
-            {MOCK_ERRORS.slice(0, 3).map((err) => (
-              <div
-                key={err.id}
-                className="flex flex-col justify-between gap-2 rounded-xl border border-line bg-canvas p-3.5 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-ink">{err.platform}</span>
-                    <span className="text-xs text-muted">&middot; {err.handle}</span>
-                    <StatusBadge
-                      tone={err.severity === 'Critical' ? 'danger' : 'warning'}
-                    >
-                      {err.severity}
-                    </StatusBadge>
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex flex-col justify-between"
+                  >
+                    <div className="border-b border-dashed border-line/70" />
+                    <div className="border-b border-dashed border-line/70" />
+                    <div className="border-b border-dashed border-line/70" />
+                    <div className="border-b border-line" />
                   </div>
-                  <p className="mt-1 truncate text-xs text-muted">{err.message}</p>
-                </div>
-                <span className="shrink-0 text-[11px] font-semibold text-muted">
-                  {err.occurredAt}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
 
-        <div className="rounded-2xl border border-line bg-surface p-6 shadow-xs lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-ink">System Infrastructure</h2>
-              <p className="text-xs text-muted">Live pipeline &amp; worker status</p>
+                  <div
+                    role="img"
+                    aria-label={data.published.toLocaleString() + ' posts published in the selected period'}
+                    className="relative flex h-48 items-end gap-1 pt-2"
+                  >
+                    {data.trend.map(({ day, count }) => (
+                      <div
+                        key={day}
+                        onMouseEnter={() => setHoveredDay({ day, count })}
+                        onMouseLeave={() => setHoveredDay(null)}
+                        className="group flex h-full min-w-0 flex-1 items-end"
+                        title={day + ' · ' + count}
+                      >
+                        <div
+                          className="w-full rounded-t-md bg-gradient-to-t from-brand/75 to-brand transition-all duration-200 group-hover:from-brand group-hover:to-[#ff8c61]"
+                          style={{ height: Math.max(3, (count / maxTrend) * 100) + '%' }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex justify-between text-[11.5px] font-semibold text-muted">
+                  <span>{data.from}</span>
+                  <span>{data.to}</span>
+                </div>
+              </section>
+
+              <section className={panelClass + ' p-6'}>
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-extrabold tracking-tight text-ink">
+                      Channels by Platform
+                    </h2>
+                    <p className="text-xs text-muted">Connected social share</p>
+                  </div>
+                  <Link
+                    to="/channels"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
+                  >
+                    Manage <ArrowUpRight size={13} />
+                  </Link>
+                </div>
+
+                {data.platforms.length ? (
+                  <ul className="max-h-60 space-y-3.5 overflow-auto pr-1">
+                    {data.platforms.map(({ provider, count }) => {
+                      const pct = Math.max(6, Math.round((count / totalPlatformChannels) * 100));
+                      return (
+                        <li key={provider} className="space-y-1.5 text-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold capitalize text-ink">{provider}</span>
+                            <strong className="tabular-nums text-xs text-ink">
+                              {count.toLocaleString()}
+                            </strong>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-canvas">
+                            <div
+                              className="h-full rounded-full bg-brand transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-line bg-canvas p-8 text-center text-xs text-muted">
+                    No connected channels yet.
+                  </div>
+                )}
+              </section>
             </div>
-            <StatusBadge tone="success" dot>
-              Operational
-            </StatusBadge>
-          </div>
 
-          <div className="space-y-3">
-            {SYSTEM_SERVICES.map((svc) => (
-              <div
-                key={svc.name}
-                className="flex items-center justify-between rounded-xl border border-line bg-canvas px-4 py-3"
-              >
-                <div>
-                  <div className="text-xs font-bold text-ink">{svc.name}</div>
-                  <div className="text-[11px] text-muted">Latency: {svc.latency}</div>
+            {/* Bottom Alerts & Infrastructure */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <section className={panelClass + ' p-6'}>
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-extrabold tracking-tight text-ink">
+                      Recent Provider Alerts
+                    </h2>
+                    <p className="text-xs text-muted">Latest failed publishing attempts</p>
+                  </div>
+                  <Link
+                    className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
+                    to="/errors"
+                  >
+                    View errors <ArrowUpRight size={13} />
+                  </Link>
                 </div>
-                <div className="text-right">
-                  <div className="text-xs font-bold text-emerald-600">{svc.uptime}</div>
-                  <div className="text-[10px] font-semibold uppercase text-muted">Uptime</div>
+
+                {data.alerts.length ? (
+                  <ul className="space-y-2.5">
+                    {data.alerts.map((alert) => (
+                      <li
+                        key={alert.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas px-4 py-3 text-sm"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="h-2 w-2 rounded-full bg-rose-500" />
+                          <span className="font-semibold capitalize text-ink">
+                            {alert.platform ?? 'Unknown platform'}
+                          </span>
+                        </div>
+                        <time className="text-xs font-medium text-muted">
+                          {formatDate(alert.at)}
+                        </time>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-line bg-canvas p-6 text-center text-xs font-medium text-muted">
+                    No failures recorded in this period.
+                  </div>
+                )}
+              </section>
+
+              <section className={panelClass + ' p-6'}>
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-extrabold tracking-tight text-ink">
+                      Infrastructure
+                    </h2>
+                    <p className="text-xs text-muted">Live service heartbeats</p>
+                  </div>
+                  <StatusBadge tone="success" dot>
+                    Telemetry Active
+                  </StatusBadge>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+
+                <ul className="space-y-2.5">
+                  {data.services.map((service) => (
+                    <li
+                      key={service.name}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-canvas px-4 py-3 text-sm"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-brand">
+                          <Activity size={15} />
+                        </div>
+                        <div>
+                          <div className="font-semibold text-ink">{service.name}</div>
+                          <div className="text-[11.5px] text-muted">{formatDate(service.at)}</div>
+                        </div>
+                      </div>
+                      <StatusBadge
+                        dot
+                        tone={service.status === 'Reporting' ? 'success' : 'warning'}
+                      >
+                        {service.status}
+                      </StatusBadge>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          </>
+        )}
+      </QueryState>
     </div>
   );
 }

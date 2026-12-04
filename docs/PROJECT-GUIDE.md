@@ -2,7 +2,7 @@
 
 | App | Role |
 | --- | --- |
-| [React frontend](../apps/react-frontend) | Vite dashboard and shared TypeScript source in `src/shared`. |
+| [React frontend](../apps/react-frontend) | React and Vite dashboard. React Router routes are in `src/App.tsx`. Components, hooks, and styles live directly under `src`. |
 | [Laravel backend](../apps/laravel-backend/README.md) | API, MySQL schema, uploads and provider integrations. |
 | [Laravel orchestrator](../apps/laravel-orchestrator/README.md) | Scheduled publishing and background jobs. It shares the API database and application key. |
 | [Node SDK](../apps/sdk/README.md) | Client for the organization-key API. Its build uses the frontend's shared contracts. |

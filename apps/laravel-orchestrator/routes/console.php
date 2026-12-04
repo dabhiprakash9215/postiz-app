@@ -1,11 +1,11 @@
 <?php
 
+use App\Admin\CronScheduler;
 use App\Models\OrchestratorJob;
 use App\Operations\PublishDue;
 use App\Orchestrator\Engine\Runner;
 use App\Orchestrator\Health;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('orchestrator:work {--limit=} {--seconds=}', function (Runner $runner): int {
     $limit = filter_var($this->option('limit') ?? config('orchestrator.batch_limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 200]]);
@@ -80,9 +80,10 @@ Artisan::command('orchestrator:prune {--days=30}', function (): int {
 // One cron entry runs everything: * * * * * php artisan schedule:run
 // Publishing (20s), workflow steps (20s) and email delivery (10s) share the
 // minute, so their budgets add up to less than 60 seconds.
-Schedule::command('orchestrator:publish')->everyMinute()->withoutOverlapping(4);
-Schedule::command('orchestrator:work')->everyMinute()->withoutOverlapping(4);
-Schedule::command('orchestrator:prune')->dailyAt('03:17');
+$cron = app(CronScheduler::class)->boot('orchestrator');
+$cron->command('orchestrator-publish', 'orchestrator:publish');
+$cron->command('orchestrator-work', 'orchestrator:work');
+$cron->command('orchestrator-prune', 'orchestrator:prune');
 
 // Recurring sweeps of each feature (replacing Temporal's long-running
 // workflows) live in routes/schedules/*.php.

@@ -1,12 +1,19 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: '/api',
   withCredentials: true,
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',
   },
+});
+
+api.interceptors.response.use(undefined, (error: unknown) => {
+  if (axios.isAxiosError(error) && error.response?.status === 401 && error.config?.url !== '/console/session') {
+    window.dispatchEvent(new Event('admin-session-expired'));
+  }
+  return Promise.reject(error);
 });
 
 export function getApiErrorMessage(error: unknown, fallback = 'Something went wrong') {

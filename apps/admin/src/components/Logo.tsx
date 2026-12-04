@@ -1,14 +1,14 @@
-export function Logo({ collapsed = false }: { collapsed?: boolean }) {
+export function Logo({ collapsed = false, inverted = false }: { collapsed?: boolean; inverted?: boolean }) {
   return (
     <div className="inline-flex items-center gap-2.5 select-none">
       <svg
-        width="32"
-        height="32"
+        width="34"
+        height="34"
         viewBox="0 0 36 36"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="shrink-0"
+        className="shrink-0 drop-shadow-xs"
       >
         <rect
           x="2"
@@ -38,11 +38,15 @@ export function Logo({ collapsed = false }: { collapsed?: boolean }) {
         />
       </svg>
       {!collapsed && (
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-[20px] font-extrabold tracking-tight text-ink">
+        <div className="flex items-center gap-2">
+          <span
+            className={`text-[21px] font-extrabold tracking-[-0.04em] ${
+              inverted ? 'text-white' : 'text-ink'
+            }`}
+          >
             socialite
           </span>
-          <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-brand">
+          <span className="rounded-full border border-brand/25 bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-brand">
             Admin
           </span>
         </div>

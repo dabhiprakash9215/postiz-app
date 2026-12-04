@@ -1,5 +1,6 @@
 <?php
 
+use App\Admin\CronScheduler;
 use App\Models\GmailAccount;
 use App\Models\ScheduledPublishJob;
 use App\Models\SocialConnection;
@@ -16,6 +17,12 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
+
+Artisan::command('whatsapp:send-due', function (\App\Services\WhatsAppCampaignRunner $runner): void {
+    $runner->run();
+})->purpose('Submit due WhatsApp campaign messages');
+
+Schedule::command('whatsapp:send-due')->everyMinute()->withoutOverlapping(5);
 
 Artisan::command('postiz:import-prisma {snapshot} {--database=} {--media-dir=} {--mastodon-origin=} {--apply}', function (PrismaImport $import): int {
     return $import->run(
@@ -96,6 +103,13 @@ Artisan::command('postiz:verify-release {--before-cron} {--stale-minutes=10}', f
     return $report['ok'] && $scheduler === 0 ? 0 : 1;
 })->purpose('Verify public release endpoints and optionally check scheduler health');
 
+Artisan::command('postiz:verify-admin-release {--config-only}', function (ReleaseVerification $verification): int {
+    $report = $verification->checkAdmin((bool) $this->option('config-only'));
+    $this->line(json_encode($report, JSON_THROW_ON_ERROR));
+
+    return $report['ok'] ? 0 : 1;
+})->purpose('Verify admin deployment configuration and the HTTPS console proxy');
+
 Artisan::command('postiz:gmail-sync {--limit=25}', function (GmailService $gmail): int {
     $limit = max(1, min(100, (int) $this->option('limit')));
     $accounts = GmailAccount::query()->get();
@@ -130,9 +144,18 @@ Artisan::command('postiz:twitch-validate', function (Twitch $twitch): int {
     return $failed ? 1 : 0;
 })->purpose('Check active Twitch authorizations and remove revoked sessions');
 
+Artisan::command('postiz:admin-token-digest', function (\App\Admin\TokenExpiryDigest $digest, \App\Admin\ConsoleSettings $settings): int {
+    $this->line($digest->send($settings) ? 'OAuth expiry digest sent.' : 'No OAuth expiry digest was sent.');
+
+    return 0;
+})->purpose('Send the admin OAuth expiry digest');
+
+$cron = app(CronScheduler::class)->boot('backend');
+$cron->command('admin-token-digest', 'postiz:admin-token-digest');
+
 // Set POSTIZ_BACKEND_SCHEDULER=false once apps/laravel-orchestrator runs the cron.
 if (config('postiz.backend_scheduler')) {
-    Schedule::command('postiz:publish-due')->everyMinute()->withoutOverlapping(4);
-    Schedule::command('postiz:gmail-sync')->everyFiveMinutes()->withoutOverlapping(4);
-    Schedule::command('postiz:twitch-validate')->hourly()->withoutOverlapping(60)->runInBackground();
+    $cron->command('backend-publish', 'postiz:publish-due');
+    $cron->command('backend-gmail', 'postiz:gmail-sync');
+    $cron->command('backend-twitch', 'postiz:twitch-validate', background: true);
 }

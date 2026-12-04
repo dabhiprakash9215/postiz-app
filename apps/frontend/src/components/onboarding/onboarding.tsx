@@ -1,0 +1,45 @@
+import { FC, useCallback, useEffect, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useModals } from '@/components/layout/new-modal';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { OnboardingModal } from '@/components/onboarding/onboarding.modal';
+
+export const Onboarding: FC = () => {
+  const [query] = useSearchParams();
+  const modal = useModals();
+  const navigate = useNavigate();
+  const modalOpen = useRef(false);
+  const t = useT();
+
+  const handleClose = useCallback(() => {
+    modal.closeAll();
+    navigate('/launches');
+  }, [modal, router]);
+
+  useEffect(() => {
+    const onboarding = query.get('onboarding');
+    if (!onboarding) {
+      if (modalOpen.current) {
+        modalOpen.current = false;
+        modal.closeAll();
+      }
+      return;
+    }
+    if (modalOpen.current) {
+      return;
+    }
+    modalOpen.current = true;
+    modal.openModal({
+      // title: t('onboarding', 'Welcome to Postiz'),
+      withCloseButton: true,
+      closeOnEscape: false,
+      removeLayout: true,
+      askClose: true,
+      fullScreen: true,
+      onClose: handleClose,
+      children: <OnboardingModal onClose={handleClose} />,
+    });
+  }, [query, handleClose, t]);
+  
+  return null;
+};

@@ -101,6 +101,7 @@ class BillingController
 
     public function sync(Request $request): JsonResponse
     {
+        abort_if(config('postiz.razorpay_required'), 404);
         $data = $request->validate([
             'billing' => ['required', 'in:STANDARD,TEAM,PRO,ULTIMATE'],
             'period' => ['nullable', 'in:MONTHLY,YEARLY'],
@@ -316,6 +317,7 @@ class BillingController
 
     public function webhook(Request $request, string $provider = 'stripe'): JsonResponse
     {
+        abort_if(config('postiz.razorpay_required'), 404);
         $raw = $request->getContent();
         $secret = (string) config('postiz.stripe_webhook_secret');
         if ($provider === 'stripe' && $secret !== '') {
@@ -358,6 +360,7 @@ class BillingController
 
     private function createCheckout(Request $request, bool $embedded): JsonResponse
     {
+        abort_if(config('postiz.razorpay_required'), 404);
         abort_unless(MembershipPolicy::mayManageTeam($request->attributes->get('membership')), 403);
         $data = $request->validate([
             'billing' => ['required', 'in:STANDARD,TEAM,PRO,ULTIMATE'],

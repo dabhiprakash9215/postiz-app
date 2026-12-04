@@ -76,6 +76,11 @@ class Twitch extends OAuthChannel implements Comments, PublishSettings
         return $this->validatedToken($channel) !== null;
     }
 
+    public function inspectAuthorization(SocialConnection $channel): bool
+    {
+        return $channel->canPublish() && ($this->identity($channel->access_token)['user_id'] ?? null) === $channel->account_id;
+    }
+
     public function publish(Post $post): array
     {
         return $this->send($post, null);
