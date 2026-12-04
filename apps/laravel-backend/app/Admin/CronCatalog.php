@@ -9,6 +9,7 @@ class CronCatalog
         'backend-publish' => ['backend', 'Backend publishing', '1m', '* * * * *', 4],
         'backend-gmail' => ['backend', 'Gmail sync', '5m', '*/5 * * * *', 4],
         'backend-twitch' => ['backend', 'Twitch authorization checks', 'hourly', '0 * * * *', 60],
+        'razorpay-payments' => ['backend', 'Razorpay payment reconciliation', '1m', '* * * * *', 4],
         'orchestrator-publish' => ['orchestrator', 'Orchestrator publishing', '1m', '* * * * *', 4],
         'orchestrator-work' => ['orchestrator', 'Workflow worker', '1m', '* * * * *', 4],
         'orchestrator-prune' => ['orchestrator', 'Prune expired workflow history', 'daily', '17 3 * * *', 60],

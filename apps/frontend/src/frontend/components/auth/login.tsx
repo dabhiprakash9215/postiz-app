@@ -47,22 +47,38 @@ export function Login() {
   const onSubmit: SubmitHandler<Inputs> = async (data) => {
     setLoading(true);
     setNotActivated(false);
-    const login = await fetchData('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({
-        ...data,
-        provider: 'LOCAL',
-      }),
-    });
-    if (login.status === 400) {
-      const errorMessage = await login.text();
-      if (errorMessage === 'User is not activated') {
-        setNotActivated(true);
-      } else {
-        form.setError('email', {
-          message: errorMessage,
-        });
+    try {
+      const login = await fetchData('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...data,
+          provider: 'LOCAL',
+        }),
+      });
+      if (!login.ok) {
+        let errorMessage = 'Unable to sign in. Please check your credentials.';
+        const raw = await login.text();
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw) as { message?: string };
+            errorMessage = parsed.message || raw;
+          } catch {
+            errorMessage = raw;
+          }
+        }
+        if (errorMessage === 'User is not activated') {
+          setNotActivated(true);
+        } else {
+          form.setError('email', {
+            message: errorMessage,
+          });
+        }
+        setLoading(false);
       }
+    } catch {
+      form.setError('email', {
+        message: 'Could not reach the server. Please try again.',
+      });
       setLoading(false);
     }
   };

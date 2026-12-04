@@ -14,7 +14,7 @@ export const Onboarding: FC = () => {
   const handleClose = useCallback(() => {
     modal.closeAll();
     navigate('/launches');
-  }, [modal, router]);
+  }, [modal, navigate]);
 
   useEffect(() => {
     const onboarding = query.get('onboarding');

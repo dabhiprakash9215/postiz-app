@@ -80,7 +80,9 @@ class RazorpayController
                 'amount' => $order->amount,
                 'currency' => $order->currency,
                 'mode' => $order->mode,
-                'status' => $order->refunded_at ? 'Refunded' : ($order->paid_at ? 'Captured' : 'Pending'),
+                'status' => match ($order->status) {
+                    'refunded' => 'Refunded', 'captured' => 'Captured', 'failed' => 'Failed', default => 'Pending',
+                },
                 'createdAt' => $order->created_at->toISOString(),
                 'hasReceipt' => (bool) ($order->payment_id && ($order->paid_at || $order->refunded_at)),
             ]);

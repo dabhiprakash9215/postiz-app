@@ -86,22 +86,171 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
 
   if (!user) return null;
 
-  if (user.requiresPayment) {
+  const paymentLocked = Boolean(user.requiresPayment);
+
+  const shellContent = (
+    <div
+      className={clsx(
+        'flex flex-col min-h-screen min-w-screen text-newTextColor',
+        jakartaSans.className
+      )}
+    >
+      <div>{!paymentLocked && user?.admin ? <Impersonate /> : <div />}</div>
+      {!paymentLocked && user.tier === 'FREE' && isGeneral && billingEnabled ? (
+        <FirstBillingComponent />
+      ) : (
+        <>
+          {!paymentLocked && <AnnouncementBanner />}
+          <div className="flex-1 flex">
+            {!paymentLocked && <Support />}
+            {menuOpen && (
+              <div
+                className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-50 backdrop-blur-[2px] z-[490]"
+                onClick={() => dispatch(closeNavigation())}
+              />
+            )}
+            <aside
+              className={clsx(
+                'flex flex-col bg-newBgColorInner border-e border-newBorder w-[244px] shrink-0 sticky top-0 h-screen mobile:fixed mobile:top-0 mobile:bottom-0 mobile:start-0 mobile:z-[491] mobile:w-[264px] mobile:shadow-menu',
+                !menuOpen && 'mobile:hidden'
+              )}
+            >
+              <div className="px-[18px] pt-[20px] pb-[16px] border-b border-newBorder/70 flex items-center justify-between gap-[8px]">
+                <Link
+                  to="/launches"
+                  onClick={(e) => {
+                    if (paymentLocked) e.preventDefault();
+                    dispatch(closeNavigation());
+                  }}
+                  className={clsx('flex items-center', paymentLocked && 'cursor-not-allowed')}
+                >
+                  <LogoTextComponent />
+                </Link>
+                <span className="px-[10px] py-[3px] rounded-full bg-boxFocused text-[#FF5B1F] text-[11px] font-[700] tracking-[0.01em] shrink-0">
+                  {paymentLocked
+                    ? 'Locked'
+                    : user?.role === 'SUPERADMIN' || user?.role === 'ADMIN'
+                    ? 'Admin'
+                    : 'Workspace'}
+                </span>
+              </div>
+
+              <div
+                id="left-menu"
+                className="flex-1 flex flex-col px-[12px] py-[16px] overflow-y-auto"
+                onClick={() => {
+                  if (!paymentLocked) dispatch(closeNavigation());
+                }}
+              >
+                <TopMenu disabled={paymentLocked} />
+              </div>
+
+              <div className="px-[12px] pb-[16px] pt-[12px] border-t border-newBorder/70">
+                <div className="rounded-[16px] bg-newBgColor border border-newBorder p-[12px] flex flex-col gap-[10px]">
+                  <div className="flex items-center gap-[10px] min-w-0">
+                    <div className="w-[36px] h-[36px] rounded-full bg-[#FF5B1F] text-white text-[13px] font-[700] flex items-center justify-center shrink-0 shadow-[0_4px_12px_-3px_rgba(255,91,31,0.45)]">
+                      {(user?.email || 'PZ')
+                        .replace(/[^a-zA-Z0-9]/g, '')
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-[700] text-btnText truncate">
+                        {user?.email || 'Workspace User'}
+                      </div>
+                      <div className="text-[11px] font-[500] text-textItemBlur truncate">
+                        {user?.role === 'SUPERADMIN'
+                          ? 'Super Admin'
+                          : user?.role === 'ADMIN'
+                          ? 'Workspace Admin'
+                          : 'Team Member'}
+                      </div>
+                    </div>
+                  </div>
+                  <LogoutComponent variant="sidebar" />
+                </div>
+              </div>
+            </aside>
+
+            <div className="flex-1 min-w-0 flex flex-col blurMe">
+              {/* relative: the notifications popup spans this bar on phones */}
+              <header className="relative flex items-center justify-between gap-[16px] px-[28px] pt-[20px] pb-[14px] mobile:px-[14px] mobile:py-[12px]">
+                <div className="flex items-center gap-[12px] flex-1 min-w-0">
+                  <button
+                    className="hidden mobile:flex items-center justify-center w-[38px] h-[38px] rounded-full bg-newBgColorInner border border-newBorder text-textItemBlur hover:text-btnText hover:border-[#FF5B1F]/40 shadow-sm shrink-0"
+                    onClick={() => dispatch(openNavigation())}
+                    aria-label="Open menu"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                    >
+                      <path
+                        d="M3 6H21M3 12H21M3 18H21"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
+                  {paymentLocked ? (
+                    <div className="flex items-center gap-[10px]">
+                      <h1 className="text-[20px] font-[700] tracking-[-0.02em] text-btnText">
+                        Workspace Billing
+                      </h1>
+                      <span className="inline-flex items-center gap-[6px] px-[10px] py-[3px] rounded-full bg-[#FF5B1F]/10 border border-[#FF5B1F]/25 text-[#FF5B1F] text-[11px] font-[700]">
+                        <span className="w-[6px] h-[6px] rounded-full bg-[#FF5B1F]" />
+                        Activation Required
+                      </span>
+                    </div>
+                  ) : (
+                    <Title />
+                  )}
+                </div>
+                <div className="flex items-center gap-[10px] mobile:gap-[8px] text-textItemBlur shrink-0">
+                  {!paymentLocked && <StreakComponent />}
+                  <OrganizationSelector />
+                  {!paymentLocked && <InvoicesComponent />}
+                  <Suspense fallback={null}>
+                    <ModeComponent />
+                  </Suspense>
+                  <LanguageComponent />
+                  {!paymentLocked && (
+                    <>
+                      <div className="contents mobile:hidden">
+                        <ChromeExtensionComponent />
+                      </div>
+                      <div className="contents mobile:hidden">
+                        <AttachToFeedbackIcon />
+                      </div>
+                      <NotificationComponent />
+                    </>
+                  )}
+                </div>
+              </header>
+              <main className="flex flex-1 min-w-0 px-[28px] pb-[28px] mobile:px-[12px] mobile:pb-[16px] mobile:flex-col">
+                {paymentLocked ? (
+                  <RazorpayBilling key={user.orgId} onActivated={refreshAccess} />
+                ) : (
+                  children
+                )}
+              </main>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
+  if (paymentLocked) {
     return (
       <ContextWrapper user={user}>
         <MantineWrapper>
-          <main className="min-h-screen bg-newBgColor px-[20px] py-[28px] text-newTextColor">
-            <div className="mx-auto flex max-w-[960px] flex-wrap items-center justify-between gap-[12px]">
-              <LogoTextComponent />
-              <div className="flex items-center gap-[12px]">
-                <OrganizationSelector />
-                <LogoutComponent variant="sidebar" />
-              </div>
-            </div>
-            <div className="mt-[65px] flex justify-center">
-              <RazorpayBilling key={user.orgId} onActivated={refreshAccess} />
-            </div>
-          </main>
+          <Toaster />
+          {shellContent}
         </MantineWrapper>
       </ContextWrapper>
     );
@@ -125,133 +274,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
             <PreConditionComponent />
             <NewSubscription />
             <ContinueProvider />
-            <div
-              className={clsx(
-                'flex flex-col min-h-screen min-w-screen text-newTextColor',
-                jakartaSans.className
-              )}
-            >
-              <div>{user?.admin ? <Impersonate /> : <div />}</div>
-              {user.tier === 'FREE' && isGeneral && billingEnabled ? (
-                <FirstBillingComponent />
-              ) : (
-                <>
-                  <AnnouncementBanner />
-                  <div className="flex-1 flex">
-                    <Support />
-                    {menuOpen && (
-                      <div
-                        className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-50 backdrop-blur-[2px] z-[490]"
-                        onClick={() => dispatch(closeNavigation())}
-                      />
-                    )}
-                    <aside
-                      className={clsx(
-                        'flex flex-col bg-newBgColorInner border-e border-newBorder w-[244px] shrink-0 sticky top-0 h-screen mobile:fixed mobile:top-0 mobile:bottom-0 mobile:start-0 mobile:z-[491] mobile:w-[264px] mobile:shadow-menu',
-                        !menuOpen && 'mobile:hidden'
-                      )}
-                    >
-                      <div className="px-[18px] pt-[20px] pb-[16px] border-b border-newBorder/70 flex items-center justify-between gap-[8px]">
-                        <Link
-                          to="/launches"
-                          onClick={() => dispatch(closeNavigation())}
-                          className="flex items-center"
-                        >
-                          <LogoTextComponent />
-                        </Link>
-                        <span className="px-[10px] py-[3px] rounded-full bg-boxFocused text-[#FF5B1F] text-[11px] font-[700] tracking-[0.01em] shrink-0">
-                          {user?.role === 'SUPERADMIN' || user?.role === 'ADMIN'
-                            ? 'Admin'
-                            : 'Workspace'}
-                        </span>
-                      </div>
-
-                      <div
-                        id="left-menu"
-                        className="flex-1 flex flex-col px-[12px] py-[16px] overflow-y-auto"
-                        onClick={() => dispatch(closeNavigation())}
-                      >
-                        <TopMenu />
-                      </div>
-
-                      <div className="px-[12px] pb-[16px] pt-[12px] border-t border-newBorder/70">
-                        <div className="rounded-[16px] bg-newBgColor border border-newBorder p-[12px] flex flex-col gap-[10px]">
-                          <div className="flex items-center gap-[10px] min-w-0">
-                            <div className="w-[36px] h-[36px] rounded-full bg-[#FF5B1F] text-white text-[13px] font-[700] flex items-center justify-center shrink-0 shadow-[0_4px_12px_-3px_rgba(255,91,31,0.45)]">
-                              {(user?.email || 'PZ')
-                                .replace(/[^a-zA-Z0-9]/g, '')
-                                .slice(0, 2)
-                                .toUpperCase()}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="text-[13px] font-[700] text-btnText truncate">
-                                {user?.email || 'Workspace User'}
-                              </div>
-                              <div className="text-[11px] font-[500] text-textItemBlur truncate">
-                                {user?.role === 'SUPERADMIN'
-                                  ? 'Super Admin'
-                                  : user?.role === 'ADMIN'
-                                  ? 'Workspace Admin'
-                                  : 'Team Member'}
-                              </div>
-                            </div>
-                          </div>
-                          <LogoutComponent variant="sidebar" />
-                        </div>
-                      </div>
-                    </aside>
-
-                    <div className="flex-1 min-w-0 flex flex-col blurMe">
-                      {/* relative: the notifications popup spans this bar on phones */}
-                      <header className="relative flex items-center justify-between gap-[16px] px-[28px] pt-[20px] pb-[14px] mobile:px-[14px] mobile:py-[12px]">
-                        <div className="flex items-center gap-[12px] flex-1 min-w-0">
-                          <button
-                            className="hidden mobile:flex items-center justify-center w-[38px] h-[38px] rounded-full bg-newBgColorInner border border-newBorder text-textItemBlur hover:text-btnText hover:border-[#FF5B1F]/40 shadow-sm shrink-0"
-                            onClick={() => dispatch(openNavigation())}
-                            aria-label="Open menu"
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="18"
-                              height="18"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                            >
-                              <path
-                                d="M3 6H21M3 12H21M3 18H21"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                              />
-                            </svg>
-                          </button>
-                          <Title />
-                        </div>
-                        <div className="flex items-center gap-[10px] mobile:gap-[8px] text-textItemBlur shrink-0">
-                          <StreakComponent />
-                          <OrganizationSelector />
-                          <InvoicesComponent />
-                          <Suspense fallback={null}>
-                            <ModeComponent />
-                          </Suspense>
-                          <LanguageComponent />
-                          <div className="contents mobile:hidden">
-                            <ChromeExtensionComponent />
-                          </div>
-                          <div className="contents mobile:hidden">
-                            <AttachToFeedbackIcon />
-                          </div>
-                          <NotificationComponent />
-                        </div>
-                      </header>
-                      <main className="flex flex-1 min-w-0 px-[28px] pb-[24px] mobile:px-[12px] mobile:pb-[16px] mobile:flex-col">
-                        {children}
-                      </main>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
+            {shellContent}
           </CheckPayment>
         </MantineWrapper>
       </AppCopilot>

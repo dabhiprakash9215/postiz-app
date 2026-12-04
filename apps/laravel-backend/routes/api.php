@@ -197,6 +197,7 @@ Route::middleware(CheckRequestOrigin::class)->group(function (): void {
                 Route::post('numbers/{number}/templates', 'createTemplate')->whereUuid('number');
                 Route::get('contacts', 'contacts');
                 Route::post('contacts', 'saveContact');
+                Route::post('messages', 'sendDirect');
                 Route::patch('contacts/{contact}', 'updateContact')->whereUuid('contact');
                 Route::get('contacts/{contact}/messages', 'messages')->whereUuid('contact');
                 Route::post('contacts/{contact}/messages', 'send')->whereUuid('contact');

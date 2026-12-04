@@ -323,6 +323,71 @@ class WhatsAppController
         return response()->json(['id' => $id], 201);
     }
 
+    public function sendDirect(Request $request): JsonResponse
+    {
+        $rawRecipient = preg_replace('/[\s\-()]+/', '', (string) $request->input('recipient', ''));
+        $request->merge(['recipient' => $rawRecipient]);
+
+        $data = $request->validate([
+            'number_id' => 'required|uuid',
+            'recipient' => ['required', 'string', 'regex:/^\+?[1-9][0-9]{6,14}$/'],
+            'name' => 'nullable|string|max:120',
+            'text' => 'required_without:template|string|max:4096|prohibits:template',
+            'template' => 'required_without:text|string|max:512',
+            'language' => 'required_with:template|string|max:24',
+            'parameters' => 'sometimes|array|max:30',
+            'parameters.*' => 'required|string|max:1024',
+            'opt_in' => 'sometimes|boolean',
+            'consent_source' => 'nullable|string|max:200',
+        ]);
+
+        $number = $this->number($request, $data['number_id']);
+        abort_unless($number->enabled, 422, 'This sender is disconnected.');
+
+        $contact = $this->ensureContact(
+            $number->id,
+            ltrim($data['recipient'], '+'),
+            ! empty($data['name']) ? trim($data['name']) : null
+        );
+        if (! empty($data['name']) && trim($data['name']) !== $contact->name) {
+            DB::table('whatsapp_contacts')->where('id', $contact->id)->update([
+                'name' => trim($data['name']),
+                'updated_at' => now(),
+            ]);
+        }
+
+        abort_if((bool) $contact->opted_out_at, 422, 'This recipient has opted out of WhatsApp messages.');
+
+        if (isset($data['template'])) {
+            if ($request->boolean('opt_in') && ! $contact->opted_in_at) {
+                DB::table('whatsapp_contacts')->where('id', $contact->id)->update([
+                    'opted_in_at' => now(),
+                    'consent_source' => ! empty($data['consent_source']) ? $data['consent_source'] : 'Direct compose send',
+                    'updated_at' => now(),
+                ]);
+                $contact = DB::table('whatsapp_contacts')->where('id', $contact->id)->firstOrFail();
+            }
+            abort_unless($contact->opted_in_at && ! $contact->opted_out_at, 422, 'Confirm recipient consent before sending a template.');
+            $template = $this->cloud->approvedTemplate($number, $data['template'], $data['language']);
+            $content = $this->templatePayload($template, $data['parameters'] ?? []);
+            $id = $this->cloud->send($number, $contact, 'template', $content, $this->renderTemplateBody($template, $data['parameters'] ?? []));
+        } else {
+            $id = $this->cloud->send($number, $contact, 'text', ['body' => $data['text']], $data['text'], null, false);
+        }
+
+        $hydrated = $this->contactQuery($request)
+            ->leftJoin('organization_user as assigned', 'assigned.id', '=', 'c.assignee_id')
+            ->leftJoin('users as assigned_user', 'assigned_user.id', '=', 'assigned.user_id')
+            ->leftJoin('whatsapp_chatbot_sessions as bot_session', 'bot_session.contact_id', '=', 'c.id')
+            ->where('c.id', $contact->id)
+            ->first([
+                'c.*', 'n.display_number', 'n.label', 'a.name as account_name',
+                'assigned_user.email as assignee', 'bot_session.handoff as chatbot_handoff',
+            ]);
+
+        return response()->json(['id' => $id, 'contact' => $hydrated], 201);
+    }
+
     public function sendMedia(Request $request, string $contact): JsonResponse
     {
         $data = $request->validate([
@@ -385,6 +450,27 @@ class WhatsAppController
         }
 
         return $content;
+    }
+
+    private function renderTemplateBody(array $template, array $values): string
+    {
+        $body = collect($template['components'] ?? [])->firstWhere('type', 'BODY')['text'] ?? '';
+        if ($body === '') {
+            return '[Template] '.$template['name'];
+        }
+        preg_match_all('/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/', $body, $matches);
+        $parameters = array_values(array_unique($matches[1]));
+        if (($template['parameter_format'] ?? 'POSITIONAL') === 'POSITIONAL') {
+            sort($parameters, SORT_NUMERIC);
+        }
+        $rendered = $body;
+        foreach (array_values($parameters) as $index => $key) {
+            if (array_key_exists($index, array_values($values))) {
+                $rendered = preg_replace('/\{\{\s*'.preg_quote((string) $key, '/').'\s*\}\}/', (string) array_values($values)[$index], $rendered) ?? $rendered;
+            }
+        }
+
+        return $rendered;
     }
 
     public function ensureContact(string $number, string $recipient, ?string $name = null): object

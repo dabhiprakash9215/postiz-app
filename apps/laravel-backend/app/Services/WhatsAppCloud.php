@@ -29,13 +29,16 @@ class WhatsAppCloud
                 throw new HttpException(503, 'Meta could not confirm the request. Check delivery before attempting another send.');
             }
             $code = (int) $response->json('error.code');
+            $detail = $response->json('error.error_user_msg') ?: $response->json('error.message');
             if ($response->status() === 429 || in_array($code, [4, 17, 32, 613, 130429], true)) {
                 throw new HttpException(429, 'Meta is rate limiting this sender. Try again shortly.');
             }
             throw new HttpException(422, match ($code) {
                 190 => 'Meta rejected the access token (190). Replace or renew it.',
                 10, 200 => "Meta denied access ({$code}). Check WhatsApp permissions and asset assignment.",
-                default => "Meta rejected the WhatsApp request (code {$code}).",
+                default => $detail
+                    ? "Meta rejected the WhatsApp request (code {$code}): {$detail}"
+                    : "Meta rejected the WhatsApp request (code {$code}).",
             });
         }
 
@@ -89,14 +92,15 @@ class WhatsAppCloud
         abort(422, 'Select an approved template from the sender’s WhatsApp account.');
     }
 
-    public function send(object $number, object $contact, string $kind, array $content, string $body, ?Closure $onRecorded = null): string
+    public function send(object $number, object $contact, string $kind, array $content, string $body, ?Closure $onRecorded = null, bool $requireWindow = true): string
     {
         $number = $this->numberQuery()->where('n.id', $number->id)->firstOrFail($this->senderFields());
         $contact = DB::table('whatsapp_contacts')->where('id', $contact->id)->where('number_id', $number->id)->firstOrFail();
         abort_unless($number->enabled, 422, 'This sender is disconnected.');
+        abort_if((bool) $contact->opted_out_at, 422, 'This recipient has opted out of WhatsApp messages.');
         if ($kind === 'template') {
             abort_unless($contact->opted_in_at && ! $contact->opted_out_at, 422, 'Record recipient consent before sending a template.');
-        } else {
+        } elseif ($requireWindow) {
             abort_unless($contact->last_inbound_at && Carbon::parse($contact->last_inbound_at)->gt(now()->subHours(24)), 422, 'The reply window is closed. Use an approved template.');
         }
         $token = $this->token($number);
@@ -107,6 +111,7 @@ class WhatsAppCloud
                 'id' => $id, 'contact_id' => $contact->id, 'direction' => 'outbound', 'kind' => $kind,
                 'body' => $body, 'media_id' => $content['id'] ?? null, 'status' => 'submitting', 'occurred_at' => $now, 'created_at' => $now, 'updated_at' => $now,
             ]);
+            DB::table('whatsapp_contacts')->where('id', $contact->id)->update(['updated_at' => $now]);
             $onRecorded?->__invoke($id);
         });
 

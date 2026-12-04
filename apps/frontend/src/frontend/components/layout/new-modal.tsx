@@ -26,7 +26,7 @@ interface OpenModalInterface {
   withCloseButton?: boolean;
   destructive?: boolean;
   askClose?: boolean;
-  onClose?: () => void;
+  onClose?: () => void;[]
   children: ReactNode | ((close: () => void) => ReactNode);
   classNames?: {
     modal?: string;
@@ -202,7 +202,7 @@ export const Component: FC<{
             <div
               className={clsx(
                 !modal.removeLayout &&
-                  'gap-[20px] p-[28px] mobile:gap-[16px] mobile:p-[20px]',
+                'gap-[20px] p-[28px] mobile:gap-[16px] mobile:p-[20px]',
                 'bg-newBgColorInner border border-newBorder shadow-[0_24px_60px_-15px_rgba(20,20,23,0.18)] mx-auto flex flex-col rounded-[24px] mobile:rounded-[18px] relative max-w-[92vw] mobile:!max-w-full',
                 modal.destructive && 'border-2 border-red-500/70',
                 modal.size ? 'w-fit' : 'w-fit min-w-[420px] mobile:min-w-0 mobile:w-full',
@@ -222,7 +222,7 @@ export const Component: FC<{
                   {modal.title}
                 </div>
                 {typeof modal.withCloseButton === 'undefined' ||
-                modal.withCloseButton ? (
+                  modal.withCloseButton ? (
                   <div className="cursor-pointer">
                     <button
                       className="outline-none absolute end-[18px] top-[18px] mobile:end-[12px] mobile:top-[12px] w-[32px] h-[32px] rounded-full flex items-center justify-center text-textItemBlur hover:text-textColor hover:bg-boxFocused cursor-pointer transition-colors"
@@ -353,39 +353,39 @@ export const DecisionModal: FC<{
   onlyApprove,
   destructive,
 }) => {
-  const { closeCurrent } = useModals();
-  return (
-    <div className="flex flex-col">
-      <div className="text-[14px] text-textItemBlur leading-relaxed">{description}</div>
-      <div className="flex items-center justify-end gap-[10px] mt-[24px]">
-        {!onlyApprove && (
+    const { closeCurrent } = useModals();
+    return (
+      <div className="flex flex-col">
+        <div className="text-[14px] text-textItemBlur leading-relaxed">{description}</div>
+        <div className="flex items-center justify-end gap-[10px] mt-[24px]">
+          {!onlyApprove && (
+            <Button
+              secondary={true}
+              className="!rounded-full !px-[18px] !h-[40px]"
+              onClick={() => {
+                resolution(false);
+                closeCurrent();
+              }}
+            >
+              {cancelLabel}
+            </Button>
+          )}
           <Button
-            secondary={true}
-            className="!rounded-full !px-[18px] !h-[40px]"
+            className={clsx(
+              '!rounded-full !px-[20px] !h-[40px]',
+              destructive ? '!bg-red-600 hover:!bg-red-700' : ''
+            )}
             onClick={() => {
-              resolution(false);
+              resolution(true);
               closeCurrent();
             }}
           >
-            {cancelLabel}
+            {approveLabel}
           </Button>
-        )}
-        <Button
-          className={clsx(
-            '!rounded-full !px-[20px] !h-[40px]',
-            destructive ? '!bg-red-600 hover:!bg-red-700' : ''
-          )}
-          onClick={() => {
-            resolution(true);
-            closeCurrent();
-          }}
-        >
-          {approveLabel}
-        </Button>
+        </div>
       </div>
-    </div>
-  );
-};
+    );
+  };
 
 export const decisionModalEmitter = new EventEmitter();
 

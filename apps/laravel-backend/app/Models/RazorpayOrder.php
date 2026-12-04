@@ -12,7 +12,7 @@ class RazorpayOrder extends Model
 
     protected $fillable = [
         'organization_id', 'plan_code', 'mode', 'order_id', 'amount', 'currency', 'access_days',
-        'payment_id', 'paid_at', 'access_until', 'refunded_at', 'created_by_user_id',
+        'payment_id', 'status', 'paid_at', 'access_until', 'refunded_at', 'created_by_user_id',
     ];
 
     protected $casts = [

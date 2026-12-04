@@ -10,6 +10,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Throwable;
 
 class RazorpayBilling
 {
@@ -58,7 +59,7 @@ class RazorpayBilling
             Organization::query()->lockForUpdate()->findOrFail($organizationId);
             abort_if($this->activeOrder($organizationId), 409, 'This workspace already has active access.');
 
-            $pending = $this->orders($organizationId)->whereNull('payment_id')->latest()->first();
+            $pending = $this->orders($organizationId)->where('status', 'pending')->latest()->first();
             if ($pending) {
                 return $pending;
             }
@@ -131,7 +132,7 @@ class RazorpayBilling
 
     public function refreshPending(string $organizationId): void
     {
-        $order = $this->orders($organizationId)->whereNull('payment_id')->latest()->first();
+        $order = $this->orders($organizationId)->where('status', 'pending')->latest()->first();
         if (! $order || ! $this->configured()) {
             return;
         }
@@ -152,6 +153,52 @@ class RazorpayBilling
                 return;
             }
         }
+    }
+
+    public function reconcilePendingOrders(): array
+    {
+        if (! $this->configured()) {
+            return ['checked' => 0, 'captured' => 0, 'failed' => 0, 'errors' => 0];
+        }
+
+        $counts = ['checked' => 0, 'captured' => 0, 'failed' => 0, 'errors' => 0];
+        RazorpayOrder::query()->where('mode', $this->mode())->where('status', 'pending')->orderBy('id')->lazyById(100)
+            ->each(function (RazorpayOrder $order) use (&$counts): void {
+                $counts['checked']++;
+                try {
+                    $response = $this->client()->get('orders/'.$order->order_id.'/payments', ['count' => 100]);
+                    $items = $response->json('items');
+                    if (! $response->successful() || ! is_array($items)) {
+                        $counts['errors']++;
+                        return;
+                    }
+
+                    foreach ($items as $payment) {
+                        $paymentId = $payment['id'] ?? null;
+                        if (! is_string($paymentId) || ! preg_match('/\\Apay_[a-zA-Z0-9]{1,60}\\z/', $paymentId)) {
+                            continue;
+                        }
+                        $this->reconcile($order, $paymentId, 'cron');
+                        if ($order->fresh()?->status === 'captured') {
+                            $counts['captured']++;
+                            return;
+                        }
+                    }
+
+                    if ($order->created_at->lte(now()->subMinutes(15))) {
+                        $updated = RazorpayOrder::query()->whereKey($order->id)->where('status', 'pending')
+                            ->whereNull('paid_at')->whereNull('refunded_at')->update(['status' => 'failed', 'updated_at' => now()]);
+                        if ($updated) {
+                            $counts['failed']++;
+                            $this->history->record($order->fresh(), 'payment_failed', $order->order_id, 'cron', 'checkout_timeout');
+                        }
+                    }
+                } catch (Throwable) {
+                    $counts['errors']++;
+                }
+            });
+
+        return $counts;
     }
 
     private function reconcile(RazorpayOrder $order, string $paymentId, string $source): void
@@ -186,12 +233,13 @@ class RazorpayBilling
                 return;
             }
             if ($refunded) {
-                $current->update(['payment_id' => $paymentId, 'refunded_at' => now()]);
+                $current->update(['payment_id' => $paymentId, 'status' => 'refunded', 'refunded_at' => now()]);
                 $this->history->record($current, 'payment_refunded', $paymentId, $source);
             } elseif (! $current->paid_at) {
                 $now = now();
                 $current->update([
                     'payment_id' => $paymentId,
+                    'status' => 'captured',
                     'paid_at' => $now,
                     'access_until' => $now->copy()->addDays($current->access_days),
                 ]);

@@ -152,6 +152,14 @@ Artisan::command('postiz:admin-token-digest', function (\App\Admin\TokenExpiryDi
 
 $cron = app(CronScheduler::class)->boot('backend');
 $cron->command('admin-token-digest', 'postiz:admin-token-digest');
+$cron->command('razorpay-payments', 'postiz:razorpay-reconcile');
+
+Artisan::command('postiz:razorpay-reconcile', function (\App\Services\Billing\RazorpayBilling $billing): int {
+    $counts = $billing->reconcilePendingOrders();
+    $this->line(json_encode($counts, JSON_THROW_ON_ERROR));
+
+    return $counts['errors'] > 0 ? 1 : 0;
+})->purpose('Reconcile pending Razorpay payments and expire checkouts after 15 minutes');
 
 // Set POSTIZ_BACKEND_SCHEDULER=false once apps/laravel-orchestrator runs the cron.
 if (config('postiz.backend_scheduler')) {

@@ -24,12 +24,12 @@ class RazorpayAdminReport
             'to' => ['nullable', 'date_format:Y-m-d'],
             'dateBy' => ['nullable', 'in:created,captured,refunded,activity'],
             'mode' => ['nullable', 'in:live,test'],
-            'status' => ['nullable', 'in:pending,captured,refunded'],
+            'status' => ['nullable', 'in:pending,captured,failed,refunded'],
             'q' => ['nullable', 'string', 'max:120'],
             'workspace' => ['nullable', 'string', 'max:160'],
             'customer' => ['nullable', 'string', 'max:160'],
             'event' => ['nullable', 'in:'.implode(',', self::EVENT_TYPES)],
-            'source' => ['nullable', 'in:checkout,webhook,refresh,import'],
+            'source' => ['nullable', 'in:checkout,webhook,refresh,cron,import'],
             'email' => ['nullable', 'in:queued,sending,sent,failed,none'],
             'sort' => ['nullable', 'in:newest,oldest,amount_desc,amount_asc'],
         ]);
@@ -58,7 +58,7 @@ class RazorpayAdminReport
         $totals = (clone $orders)->leftJoinSub($partials, 'refunds', 'refunds.razorpay_order_id', '=', 'o.id')
             ->select('o.mode', 'o.currency')->selectRaw('COUNT(*) AS orders')
             ->selectRaw('SUM(CASE WHEN o.paid_at IS NOT NULL OR o.refunded_at IS NOT NULL THEN 1 ELSE 0 END) AS captured')
-            ->selectRaw('SUM(CASE WHEN o.paid_at IS NULL AND o.refunded_at IS NULL THEN 1 ELSE 0 END) AS pending')
+            ->selectRaw("SUM(CASE WHEN o.status = 'pending' THEN 1 ELSE 0 END) AS pending")
             ->selectRaw('SUM(CASE WHEN o.refunded_at IS NOT NULL THEN 1 ELSE 0 END) AS refunded')
             ->selectRaw('SUM(CASE WHEN o.paid_at IS NOT NULL OR o.refunded_at IS NOT NULL THEN o.amount ELSE 0 END) AS gross')
             ->selectRaw('SUM(CASE WHEN o.refunded_at IS NOT NULL THEN o.amount WHEN o.paid_at IS NOT NULL THEN
@@ -131,7 +131,8 @@ class RazorpayAdminReport
             });
         }
         match ($filters['status'] ?? null) {
-            'pending' => $query->whereNull('o.paid_at')->whereNull('o.refunded_at'),
+            'pending' => $query->where('o.status', 'pending'),
+            'failed' => $query->where('o.status', 'failed'),
             'captured' => $query->whereNotNull('o.paid_at')->whereNull('o.refunded_at'),
             'refunded' => $query->whereNotNull('o.refunded_at'),
             default => null,
@@ -243,7 +244,9 @@ class RazorpayAdminReport
             'id' => $row->id, 'orderId' => $row->order_id, 'paymentId' => $row->payment_id,
             'workspace' => $row->workspace, 'plan' => $row->plan, 'customer' => $row->customer, 'amount' => (int) $row->amount,
             'currency' => $row->currency, 'mode' => $row->mode,
-            'status' => $row->refunded_at ? 'Refunded' : ($row->paid_at ? 'Captured' : 'Pending'),
+            'status' => match ($row->status) {
+                'refunded' => 'Refunded', 'captured' => 'Captured', 'failed' => 'Failed', default => 'Pending',
+            },
             'createdAt' => $this->iso($row->created_at), 'paidAt' => $this->iso($row->paid_at),
             'refundedAt' => $this->iso($row->refunded_at),
             'accessUntil' => $row->refunded_at ? null : $this->iso($row->access_until),

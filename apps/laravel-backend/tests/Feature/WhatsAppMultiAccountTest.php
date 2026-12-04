@@ -194,6 +194,61 @@ class WhatsAppMultiAccountTest extends TestCase
         $this->assertSame(4, $sequence);
     }
 
+    public function test_direct_send_message_to_any_recipient(): void
+    {
+        $organization = Organization::create(['name' => 'Direct send workspace']);
+        $this->actingAs($this->member($organization, 'sender@example.test', 'SUPERADMIN'));
+        Http::fake([
+            'graph.facebook.com/*/501/phone_numbers*' => Http::response(['data' => [['id' => '5001', 'display_phone_number' => '+12025550501']]]),
+            'graph.facebook.com/*/501/message_templates*' => Http::response(['data' => [[
+                'id' => 'tpl-1', 'name' => 'welcome_note', 'language' => 'en_US', 'status' => 'APPROVED', 'category' => 'UTILITY',
+                'components' => [['type' => 'BODY', 'text' => 'Hi {{1}}, welcome aboard!']],
+            ]]]),
+            'graph.facebook.com/*/5001/messages' => Http::sequence()
+                ->push(['messages' => [['id' => 'direct-text-1']]])
+                ->push(['messages' => [['id' => 'direct-tpl-1']]]),
+        ]);
+
+        $number = $this->postJson('/api/whatsapp/accounts', [
+            'waba_id' => '501', 'name' => 'Direct account', 'access_token' => 'direct-token', 'app_secret' => 'app-secret', 'numbers' => ['5001'],
+        ])->assertOk()->json('accounts.0.numbers.0.id');
+
+        // 1. Direct text send to a formatted brand-new recipient
+        $textResponse = $this->postJson('/api/whatsapp/messages', [
+            'number_id' => $number,
+            'recipient' => '+91 98765-43210',
+            'name' => 'Prakash',
+            'text' => 'Hello Prakash!',
+        ])->assertCreated()
+            ->assertJsonPath('contact.recipient', '919876543210')
+            ->assertJsonPath('contact.name', 'Prakash');
+
+        $contactId = $textResponse->json('contact.id');
+        $this->getJson('/api/whatsapp/contacts?inbox=1')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson("/api/whatsapp/contacts/$contactId/messages")->assertOk()->assertJsonFragment(['body' => 'Hello Prakash!']);
+
+        // 2. Approved template send with inline opt-in consent
+        $this->postJson('/api/whatsapp/messages', [
+            'number_id' => $number,
+            'recipient' => '+15551381302',
+            'template' => 'welcome_note',
+            'language' => 'en_US',
+            'parameters' => ['Alex'],
+            'opt_in' => true,
+        ])->assertCreated()->assertJsonPath('contact.recipient', '15551381302');
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/5001/messages') && $request['to'] === '919876543210' && ($request['text']['body'] ?? null) === 'Hello Prakash!');
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/5001/messages') && $request['to'] === '15551381302' && ($request['template']['name'] ?? null) === 'welcome_note');
+
+        // 3. Opted-out contact cannot be messaged
+        $this->postJson('/api/whatsapp/contacts', ['number_id' => $number, 'recipient' => '+919876543210', 'consent' => 'opt_out'])->assertOk();
+        $this->postJson('/api/whatsapp/messages', [
+            'number_id' => $number,
+            'recipient' => '+919876543210',
+            'text' => 'Should be blocked',
+        ])->assertStatus(422);
+    }
+
     private function member(Organization $organization, string $email, string $role): User
     {
         $user = User::create(['email' => $email, 'provider_name' => 'LOCAL', 'timezone' => 0]);
