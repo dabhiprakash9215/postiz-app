@@ -3,12 +3,10 @@
 namespace App\Social;
 
 use App\Models\Post;
-use GuzzleHttp\Psr7\LimitStream;
-use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Media\MediaContent;
 use Illuminate\Support\Facades\Validator;
 
 class Youtube extends OAuthChannel implements PublishSettings
@@ -107,11 +105,11 @@ class Youtube extends OAuthChannel implements PublishSettings
         if ($error !== null || ! $media?->isVideo()) {
             throw new PublishException($error ?? 'Attach an MP4 video.', retryable: false);
         }
-        $disk = Storage::disk('local');
-        if (! $disk->exists($media->disk_path)) {
-            throw new PublishException('The video is missing from local storage.', retryable: false);
+        $content = app(MediaContent::class);
+        $size = $content->size($media);
+        if ($size < 1) {
+            throw new PublishException('The attached video could not be read.', retryable: false);
         }
-        $size = $disk->size($media->disk_path);
         $token = $this->refreshableToken($post, $this->renew(...));
         $client = $this->client()->withToken($token);
         $session = $post->provider_upload_session;
@@ -140,19 +138,14 @@ class Youtube extends OAuthChannel implements PublishSettings
         if (! $this->authorizedWriteClaim($post)->exists()) {
             throw new PublishException('YouTube authorization or publishing state changed during upload.', retryable: false);
         }
-        $stream = $disk->readStream($media->disk_path);
-        if (! is_resource($stream)) {
-            throw new PublishException('Could not read the video from storage.');
-        }
+        $stream = $content->stream($media, $offset);
         $length = $size - $offset;
         try {
             $result = (clone $client)->timeout(55)->withHeaders([
                 'Content-Length' => (string) $length, 'Content-Range' => 'bytes '.$offset.'-'.($size - 1).'/'.$size,
-            ])->withBody(new LimitStream(Utils::streamFor($stream), $length, $offset), 'video/mp4')->put($url);
+            ])->withBody($stream, 'video/mp4')->put($url);
         } finally {
-            if (is_resource($stream)) {
-                fclose($stream);
-            }
+            $stream->close();
         }
 
         return $this->receipt($result);

@@ -10,6 +10,7 @@ import { PolotnoContainer, SidePanelWrap, WorkspaceWrap } from 'polotno';
 import { SidePanel, DEFAULT_SECTIONS } from 'polotno/side-panel';
 import Toolbar from 'polotno/toolbar/toolbar';
 import { ZoomGroup } from 'polotno/toolbar/zoom-buttons';
+import { uploadToGoogleDrive } from '@gitroom/react/helpers/drive.upload';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { PictureGeneratorSection } from '@gitroom/frontend/components/launches/polonto/polonto.picture.generation';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
@@ -40,7 +41,7 @@ const Polonto: FC<{
     return editor;
   });
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const setActivateExitButton = useLaunchStore((state) => state.setActivateExitButton);
   useEffect(() => {
@@ -56,23 +57,14 @@ const Polonto: FC<{
 
   const saveDesign = async () => {
     setSaving(true);
-    setSaveError(false);
+    setSaveError('');
     try {
       const blob = await store.toBlob();
-      const formData = new FormData();
-      formData.append('file', blob, 'media.png');
-      const response = await fetch('/media/upload-simple', { method: 'POST', body: formData });
-      if (!response.ok) {
-        throw new Error('Could not upload the design');
-      }
-      const { id, path } = await response.json();
-      if (!id || !path) {
-        throw new Error('The upload did not return a media item');
-      }
+      const { id, path } = await uploadToGoogleDrive(fetch, blob, 'media.png');
       setMedia([{ id, path }]);
       closeModal();
-    } catch {
-      setSaveError(true);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not save the design.');
     } finally {
       setSaving(false);
     }
@@ -112,7 +104,7 @@ const Polonto: FC<{
         </header>
         {saveError && (
           <p role="alert" className="shrink-0 border-b border-newBorder bg-red-500/10 px-4 py-2 text-sm text-textColor">
-            {t('design_media_save_failed', 'Could not save the design. Try again.')}
+            {saveError}
           </p>
         )}
         <div className="min-h-0 min-w-0 flex-1">

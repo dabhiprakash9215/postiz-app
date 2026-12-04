@@ -11,7 +11,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Media\MediaContent;
 
 class Bluesky implements Comments
 {
@@ -222,7 +222,7 @@ class Bluesky implements Comments
     private function uploadImages(PendingRequest $client, Post $post): array
     {
         return $post->attachments->map(function ($media) use ($client): array {
-            $file = Storage::disk('local')->get($media->disk_path);
+            $file = app(MediaContent::class)->bytes($media);
             if ($file === null) {
                 throw new BlueskyException('An image is missing from local storage.', retryable: false);
             }

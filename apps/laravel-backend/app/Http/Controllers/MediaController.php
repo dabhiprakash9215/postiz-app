@@ -6,6 +6,7 @@ use App\Models\Media;
 use App\Models\Post;
 use App\Orchestration\Workflows;
 use App\Services\Media\Credits;
+use App\Services\Media\MediaContent;
 use App\Services\Media\MediaProcessing;
 use App\Services\Media\Videos\VideoFailed;
 use App\Services\Media\Videos\VideoGeneration;
@@ -24,6 +25,13 @@ use Symfony\Component\HttpFoundation\Response;
 
 class MediaController
 {
+    public function dashboardUpload(Request $request, MediaProcessing $processing): Response
+    {
+        abort_unless(config('postiz.legacy_dashboard_uploads'), 410, 'Upload through Google Drive from the Media Library.');
+
+        return $this->upload($request, $processing);
+    }
+
     public function upload(Request $request, MediaProcessing $processing): Response
     {
         $data = $request->validate(['file' => ['required', 'file', 'mimetypes:image/jpeg,image/png,video/mp4', 'max:51200']]);
@@ -89,6 +97,9 @@ class MediaController
     public function file(Request $request, string $id): Response
     {
         $media = $this->records($request)->findOrFail($id);
+        if ($media->drive_file_id) {
+            return app(MediaContent::class)->response($media, $request->header('Range'));
+        }
         if (str_starts_with($media->disk_path, 'r2/')) {
             $bucketUrl = rtrim((string) config('postiz.cloudflare_bucket_url'), '/');
             abort_if($bucketUrl === '', 404);
@@ -177,6 +188,9 @@ class MediaController
     {
         $publication = Post::query()->whereKey($post)->firstOrFail();
         $item = $publication->attachments()->where('media.organization_id', $publication->organization_id)->findOrFail($media);
+        if ($item->drive_file_id) {
+            return app(MediaContent::class)->response($item, request()->header('Range'));
+        }
         $disk = Storage::disk('local');
         abort_unless($disk->exists($item->disk_path), 404);
 
@@ -213,7 +227,9 @@ class MediaController
             throw $exception;
         }
 
-        Storage::disk('local')->delete($media->disk_path);
+        if (! $media->drive_file_id) {
+            Storage::disk('local')->delete($media->disk_path);
+        }
 
         return response()->json(['id' => $id]);
     }

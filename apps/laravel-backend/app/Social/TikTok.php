@@ -3,11 +3,10 @@
 namespace App\Social;
 
 use App\Models\Post;
-use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Media\MediaContent;
 use Illuminate\Support\Facades\Validator;
 
 class TikTok extends OAuthChannel implements PublishSettings
@@ -96,7 +95,7 @@ class TikTok extends OAuthChannel implements PublishSettings
         $token = $this->refreshableToken($post, $this->renew(...));
         $client = $this->client()->withToken($token);
         $session = $post->provider_upload_session;
-        $disk = Storage::disk('local');
+        $content = app(MediaContent::class);
 
         if ($session !== null) {
             if ($session['credential_version'] !== $post->connection->credential_version) {
@@ -113,18 +112,18 @@ class TikTok extends OAuthChannel implements PublishSettings
                 throw new PublishException('This TikTok upload session expired. Check the TikTok inbox before creating another upload.', retryable: false);
             }
         }
-        if (! $disk->exists($video->disk_path)) {
-            throw new PublishException('The video is missing from local storage.', retryable: false);
+        $size = $content->size($video);
+        if ($size < 1) {
+            throw new PublishException('The attached video could not be read.', retryable: false);
         }
-        $size = $disk->size($video->disk_path);
-        if ($size < 1 || $size > 50 * 1024 * 1024) {
+        if ($size > 50 * 1024 * 1024) {
             throw new PublishException('TikTok inbox uploads must be MP4 files of up to 50 MiB.', retryable: false);
         }
         $session ??= $this->start($post, $client, $size);
         if (! $this->authorizedWriteClaim($post)->exists()) {
             throw new PublishException('TikTok authorization or publishing state changed during upload.', retryable: false);
         }
-        $this->upload($disk->readStream($video->disk_path), $session['url'], $size);
+        $this->upload($content->stream($video), $session['url'], $size);
         $session['uploaded'] = true;
         $this->saveSession($post, $session);
         $status = $this->status($client, $session['id']);
@@ -165,20 +164,15 @@ class TikTok extends OAuthChannel implements PublishSettings
         });
     }
 
-    private function upload(mixed $stream, string $url, int $size): void
+    private function upload(\Psr\Http\Message\StreamInterface $stream, string $url, int $size): void
     {
         $this->validateUploadUrl($url);
-        if (! is_resource($stream)) {
-            throw new PublishException('Could not read the video from local storage.');
-        }
         try {
             $response = $this->client()->timeout(45)->withHeaders([
                 'Content-Length' => (string) $size, 'Content-Range' => 'bytes 0-'.($size - 1).'/'.$size,
-            ])->withBody(Utils::streamFor($stream), 'video/mp4')->put($url);
+            ])->withBody($stream, 'video/mp4')->put($url);
         } finally {
-            if (is_resource($stream)) {
-                fclose($stream);
-            }
+            $stream->close();
         }
         if (! in_array($response->status(), [200, 201], true)) {
             throw new PublishException('TikTok did not confirm the video upload. Retry the saved upload to check delivery.',

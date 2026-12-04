@@ -103,7 +103,7 @@ class Slack extends DirectChannel implements Comments
     private function stage(string $token, Media $media): array
     {
         $bytes = $this->image($media);
-        $name = basename($media->disk_path);
+        $name = $media->uploadName();
         $response = $this->api($token)->asForm()->post(self::API.'files.getUploadURLExternal', [
             'filename' => $name, 'length' => strlen($bytes), 'alt_txt' => $media->pivot->alt ?? $media->alt ?? '',
         ]);

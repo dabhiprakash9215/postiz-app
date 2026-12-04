@@ -112,7 +112,7 @@ class Tumblr extends OAuthChannel implements PageOAuth, PublishSettings
                     'width' => $image->width, 'height' => $image->height]],
                 'alt_text' => $image->pivot->alt ?? $image->alt ?? '',
             ];
-            $client->attach($identifier, $this->image($image), basename($image->disk_path), ['Content-Type' => $image->mime_type]);
+            $client->attach($identifier, $this->image($image), $image->uploadName(), ['Content-Type' => $image->mime_type]);
         }
         $payload = array_filter([
             'content' => $content, 'state' => 'published', 'tags' => $settings['tags'] ?? null, 'source_url' => $settings['sourceUrl'] ?? null,

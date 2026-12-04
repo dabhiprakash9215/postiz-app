@@ -76,14 +76,14 @@ class Telegram extends DirectChannel implements Comments
         } elseif ($count === 1) {
             $method = 'sendPhoto';
             $media = $post->attachments->first();
-            $client->attach('photo', $this->image($media), basename($media->disk_path), ['Content-Type' => $media->mime_type]);
+            $client->attach('photo', $this->image($media), $media->uploadName(), ['Content-Type' => $media->mime_type]);
             $body['caption'] = $post->content;
         } else {
             $method = 'sendMediaGroup';
             $album = [];
             foreach ($post->attachments as $index => $media) {
                 $part = 'image'.$index;
-                $client->attach($part, $this->image($media), basename($media->disk_path), ['Content-Type' => $media->mime_type]);
+                $client->attach($part, $this->image($media), $media->uploadName(), ['Content-Type' => $media->mime_type]);
                 $album[] = ['type' => 'photo', 'media' => 'attach://'.$part] + ($index === 0 ? ['caption' => $post->content] : []);
             }
             $body['media'] = json_encode($album, JSON_THROW_ON_ERROR);

@@ -235,7 +235,7 @@ class FacebookPage extends OAuthChannel implements Comments, PageOAuth
 
     private function upload(string $token, string $endpoint, Media $media): string
     {
-        $response = $this->api($token)->attach('source', $this->image($media), basename($media->disk_path), ['Content-Type' => $media->mime_type])
+        $response = $this->api($token)->attach('source', $this->image($media), $media->uploadName(), ['Content-Type' => $media->mime_type])
             ->post($endpoint.'/photos', ['published' => 'false']);
         $id = $response->json('id');
         if (! $response->successful() || ! is_string($id) || ! preg_match('/\A[0-9]+\z/', $id)) {

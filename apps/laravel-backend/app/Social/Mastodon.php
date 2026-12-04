@@ -7,7 +7,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Media\MediaContent;
 
 class Mastodon implements Comments
 {
@@ -97,12 +97,12 @@ class Mastodon implements Comments
 
         $client = $this->client($origin)->withToken($connection->access_token);
         $mediaIds = $post->attachments->map(function ($media) use ($client): string {
-            $file = Storage::disk('local')->get($media->disk_path);
+            $file = app(MediaContent::class)->bytes($media);
             if ($file === null) {
                 throw new PublishException('An attached image is missing.', retryable: false);
             }
 
-            $upload = (clone $client)->attach('file', $file, basename($media->disk_path), ['Content-Type' => $media->mime_type])
+            $upload = (clone $client)->attach('file', $file, $media->uploadName(), ['Content-Type' => $media->mime_type])
                 ->post('/api/v2/media', ['description' => $media->pivot->alt ?? $media->alt ?? '']);
             $this->ensureSuccess($upload, 'Mastodon could not upload an image.');
             $id = $upload->json('id');

@@ -4,7 +4,7 @@ namespace App\Social;
 
 use App\Models\Media;
 use App\Models\Post;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Media\MediaContent;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -35,6 +35,14 @@ class InstagramMedia
 
     public function compatible(Media $media): bool
     {
+        if ($media->drive_file_id && str_starts_with($media->mime_type, 'image/') && (! $media->width || ! $media->height)) {
+            $bytes = app(MediaContent::class)->bytes($media);
+            $dimensions = is_string($bytes) ? @getimagesizefromstring($bytes) : false;
+            if ($dimensions !== false) {
+                $media->update(['width' => $dimensions[0], 'height' => $dimensions[1]]);
+            }
+        }
+
         return $media->height > 0 && $media->width > 0 && $media->width * $media->height <= 12000000
             && $media->width / $media->height >= 0.8 && $media->width / $media->height <= 1.91;
     }
@@ -46,8 +54,12 @@ class InstagramMedia
             ->whereHas('connection', fn ($channel) => $channel->whereIn('provider', ['instagram', 'instagram-standalone'])->where('disabled', false))
             ->firstOrFail();
         $image = $publication->attachments()->where('media.organization_id', $publication->organization_id)->findOrFail($media);
-        abort_unless($this->compatible($image), 404);
-        $bytes = Storage::disk('local')->get($image->disk_path);
+        try {
+            abort_unless($this->compatible($image), 404);
+            $bytes = app(MediaContent::class)->bytes($image);
+        } catch (PublishException $error) {
+            abort($error->retryable ? 503 : 410, $error->getMessage());
+        }
         abort_unless(is_string($bytes), 404);
         $jpg = $image->mime_type === 'image/jpeg' && $image->width >= 320 && $image->width <= 1440
             ? $bytes : $this->convert($bytes, $image);

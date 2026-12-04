@@ -155,7 +155,7 @@ class Vk extends OAuthChannel implements Comments
         if (! is_string($url) || ! preg_match('~\Ahttps://[a-z0-9.-]+\.(?:vk\.com|vk\.ru|vkuserphoto\.ru|userapi\.com)/[^\s#]*\z~i', $url)) {
             throw new PublishException('VK did not return a recognized HTTPS photo upload server.', retryable: false);
         }
-        $upload = $this->client()->timeout(6)->attach('photo', $this->image($media), basename($media->disk_path), [
+        $upload = $this->client()->timeout(6)->attach('photo', $this->image($media), $media->uploadName(), [
             'Content-Type' => $media->mime_type,
         ])->post($url);
         $this->checkResponse($upload, 'upload the photo');

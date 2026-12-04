@@ -66,7 +66,7 @@ class Discord extends DirectChannel implements Comments
         if ($post->attachments->isNotEmpty()) {
             $body['attachments'] = [];
             foreach ($post->attachments as $index => $media) {
-                $name = basename($media->disk_path);
+                $name = $media->uploadName();
                 $client->attach('files['.$index.']', $this->image($media), $name, ['Content-Type' => $media->mime_type]);
                 $body['attachments'][] = ['id' => $index, 'filename' => $name, 'description' => $media->pivot->alt ?? $media->alt ?? ''];
             }

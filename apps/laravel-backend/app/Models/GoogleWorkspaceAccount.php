@@ -53,6 +53,7 @@ class GoogleWorkspaceAccount extends Model
         return [
             'calendar_enabled' => 'boolean',
             'sheets_enabled' => 'boolean',
+            'drive_granted' => 'boolean',
             'token_expires_at' => 'datetime',
             'last_synced_at' => 'datetime',
         ];

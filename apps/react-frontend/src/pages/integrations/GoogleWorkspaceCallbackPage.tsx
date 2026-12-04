@@ -11,19 +11,22 @@ export default function GoogleWorkspaceCallbackPage() {
   const [statusText, setStatusText] = useState('Connecting your Google account...');
 
   useEffect(() => {
+    const fromMedia = sessionStorage.getItem('google-workspace-return') === '/media';
+    sessionStorage.removeItem('google-workspace-return');
+    const fallback = fromMedia ? '/media' : '/google-workspace';
     const code = searchParams.get('code');
     const state = searchParams.get('state');
     const error = searchParams.get('error');
 
     if (error) {
       toaster.show(`Google OAuth cancelled: ${error}`, 'warning');
-      navigate('/google-workspace', { replace: true });
+      navigate(fallback, { replace: true });
       return;
     }
 
     if (!code || !state) {
       setStatusText('Missing OAuth code or state.');
-      setTimeout(() => navigate('/google-workspace', { replace: true }), 1500);
+      setTimeout(() => navigate(fallback, { replace: true }), 1500);
       return;
     }
 
@@ -37,17 +40,18 @@ export default function GoogleWorkspaceCallbackPage() {
           throw new Error(data.message || 'Google connection failed');
         }
         const email = data.account?.email || 'Google';
+        const driveConnection = data.returnTo === '/media';
         toaster.show(
-          data.account?.calendar_enabled
+          driveConnection ? `Google Drive connected for ${email}` : data.account?.calendar_enabled
             ? `Connected ${email} (${data.queued ?? 0} upcoming posts sent to Google Calendar)`
             : `Connected ${email}`,
           'success'
         );
-        navigate('/google-workspace', { replace: true });
+        navigate(driveConnection ? '/media' : '/google-workspace', { replace: true });
       })
       .catch((err) => {
         toaster.show(err?.message || 'Google connection failed', 'warning');
-        navigate('/google-workspace', { replace: true });
+        navigate(fallback, { replace: true });
       });
   }, []);
 

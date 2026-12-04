@@ -1,18 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useRef } from 'react';
 // @ts-ignore
-import Uppy, { BasePlugin, UploadResult, UppyFile } from '@uppy/core';
+import Uppy from '@uppy/core';
 // @ts-ignore
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import {
-  getUppyUploadPlugin,
-  WaitForMediaProcessing,
-} from '@gitroom/react/helpers/uppy.upload';
-import { Dashboard, FileInput, ProgressBar } from '@uppy/react';
-
-// Uppy styles
+import { DriveMedia, uploadToGoogleDrive } from '@gitroom/react/helpers/drive.upload';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import Compressor from '@uppy/compressor';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 
@@ -38,28 +31,23 @@ export class CompressionWrapper<M = any, B = any> extends Compressor<any, any> {
 }
 
 export function useUppyUploader(props: {
-  // @ts-ignore
-  onUploadSuccess: (result: UploadResult) => void;
+  onUploadSuccess: (result: DriveMedia[]) => void;
+  accountId?: string;
   onStart: () => void;
   onEnd: () => void;
   allowedFileTypes: string;
 }) {
   const setLocked = useLaunchStore((state) => state.setLocked);
   const toast = useToaster();
-  const t = useT();
-  const {
-    storageProvider,
-    backendUrl,
-    disableImageCompression,
-    mediaProcessing,
-  } = useVariables();
-  const { onUploadSuccess, allowedFileTypes } = props;
+  const { disableImageCompression } = useVariables();
+  const latest = useRef(props);
+  latest.current = props;
   const fetch = useFetch();
   return useMemo(() => {
     // Track file order to maintain original sequence after upload
     let fileOrderIndex = 0;
 
-    const uppy2 = new Uppy({
+    const uppy2 = new Uppy<{ addedOrder?: number }, DriveMedia>({
       autoProceed: true,
       restrictions: {
         // maxNumberOfFiles: 5,
@@ -73,6 +61,7 @@ export function useUppyUploader(props: {
     uppy2.addPreProcessor((fileIDs) => {
       return new Promise<void>((resolve, reject) => {
         const files = uppy2.getFiles();
+        const { allowedFileTypes } = latest.current;
         const allowedTypes = allowedFileTypes
           .split(',')
           .map((type) => type.trim());
@@ -89,11 +78,7 @@ export function useUppyUploader(props: {
             ];
           }
           if (type === 'video/*') {
-            return ['video/mp4', 'video/mpeg', 'video/quicktime'];
-          }
-          // the normalizer turns QuickTime into mp4, nothing else is accepted by the bucket
-          if (type === 'video/mp4' && mediaProcessing) {
-            return ['video/mp4', 'video/quicktime'];
+            return ['video/mp4'];
           }
           return [type];
         });
@@ -175,27 +160,33 @@ export function useUppyUploader(props: {
       });
     });
 
-    const { plugin, options } = getUppyUploadPlugin(
-      storageProvider,
-      fetch,
-      backendUrl
-    );
+    uppy2.addUploader(async (fileIDs) => {
+      const accountId = latest.current.accountId;
+      uppy2.emit('upload-start', fileIDs.map((id) => uppy2.getFile(id)));
+      for (const id of fileIDs) {
+        const file = uppy2.getFile(id);
+        if (!file) continue;
+        try {
+          const uploadStarted = Date.now();
+          const body = await uploadToGoogleDrive(fetch, file.data, file.name, {
+            accountId,
+            mimeType: file.type,
+            progress: (bytesUploaded) => uppy2.emit('upload-progress', file, {
+              uploadStarted,
+              bytesUploaded,
+              bytesTotal: file.size,
+            }),
+          });
+          uppy2.emit('upload-success', file, { status: 201, body, uploadURL: body.path });
+        } catch (error) {
+          const failure = error instanceof Error ? error : new Error('Google Drive upload failed.');
+          uppy2.emit('upload-error', file, failure);
+          toast.show(failure.message, 'warning');
+        }
+      }
+    });
 
-    uppy2.use(plugin, options);
-    // installed whenever the record can come back "processing", so the backend
-    // decides; it passes files through untouched when the row is already ready
-    if (storageProvider === 'cloudflare') {
-      uppy2.use(WaitForMediaProcessing, {
-        fetch,
-        processingMessage: t('processing', 'Processing...'),
-        fallbackMessage: t(
-          'could_not_optimize_file',
-          'Could not optimize the file, the original will be used'
-        ),
-      });
-    }
-    // the normalizer resizes on the server, shrinking first would only make it upscale a blurry copy
-    if (!disableImageCompression && !mediaProcessing) {
+    if (!disableImageCompression) {
       uppy2.use(CompressionWrapper, {
         convertTypes: ['image/jpeg', 'image/png', 'image/webp'],
         maxWidth: 1000,
@@ -203,77 +194,31 @@ export function useUppyUploader(props: {
         quality: 1,
       });
     }
-    // Set additional metadata when a file is added
     uppy2.on('file-added', (file) => {
-      setLocked(true);
-      uppy2.setFileMeta(file.id, {
-        useCloudflare: storageProvider === 'cloudflare' ? 'true' : 'false', // Example of adding a custom field
-        addedOrder: fileOrderIndex++, // Track original order for sorting after upload
-        // Add more fields as needed
-      });
+      uppy2.setFileMeta(file.id, { addedOrder: fileOrderIndex++ });
     });
-    uppy2.on('error', (result) => {
-      // a single file failing leaves the batch running, 'complete' reports it with the rest
-      if (Object.keys(uppy2.getState().currentUploads).length) {
-        return;
-      }
-      uppy2.cancelAll();
+    const unlockIfFinished = () => {
+      if (Object.keys(uppy2.getState().currentUploads).length) return;
       setLocked(false);
-      props.onEnd();
-      fileOrderIndex = 0;
+      latest.current.onEnd();
+    };
+    uppy2.on('error', unlockIfFinished);
+    uppy2.on('upload', () => {
+      setLocked(true);
+      latest.current.onStart();
     });
-    uppy2.on('upload-start', () => {
-      props.onStart();
-    });
-    uppy2.on('complete', async (result) => {
-      console.log(result);
-      for (const file of [...result.successful, ...(result.failed || [])]) {
+    uppy2.on('complete', (result) => {
+      const files = [...(result.successful || [])].sort(
+        (a, b) => Number(a.meta.addedOrder) - Number(b.meta.addedOrder)
+      );
+      for (const file of [...files, ...(result.failed || [])]) {
         uppy2.removeFile(file.id);
       }
-
-      if (result.failed?.length) {
-        toast.show(
-          t(
-            'some_files_failed_to_upload',
-            'Some files failed to upload, please try again'
-          ),
-          'warning'
-        );
+      unlockIfFinished();
+      const uploaded = files.flatMap((file) => file.response?.body ? [file.response.body] : []);
+      if (uploaded.length) {
+        latest.current.onUploadSuccess(uploaded);
       }
-
-      props.onEnd();
-      // Sort results by original add order to maintain file sequence
-      const sortedSuccessful = [...result.successful].sort((a, b) => {
-        const orderA = +((a.meta as any)?.addedOrder ?? 0);
-        const orderB = +((b.meta as any)?.addedOrder ?? 0);
-        return orderA - orderB;
-      });
-
-      if (storageProvider === 'local') {
-        setLocked(false);
-        fileOrderIndex = 0;
-        onUploadSuccess(sortedSuccessful.map((p) => p.response.body));
-        return;
-      }
-
-      setLocked(false);
-      fileOrderIndex = 0;
-      onUploadSuccess(sortedSuccessful.map((p) => p.response.body.saved));
-    });
-    uppy2.on('upload-success', (file, response) => {
-      const current = uppy2.getState().files[file.id];
-      if (!current) {
-        return;
-      }
-      // @ts-ignore
-      uppy2.setFileState(file.id, {
-        // @ts-ignore
-        progress: current.progress,
-        // @ts-ignore
-        uploadURL: response.body.Location,
-        response: response,
-        isPaused: false,
-      });
     });
     return uppy2;
   }, []);

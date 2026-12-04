@@ -231,7 +231,7 @@ export const MediaBox: FC<{
     setPage(0);
   }, [debouncedSearch]);
   const loadMedia = useCallback(async () => {
-    const params = new URLSearchParams({ page: String(page + 1) });
+    const params = new URLSearchParams({ page: String(page) });
     if (debouncedSearch.trim()) {
       params.set('search', debouncedSearch.trim());
     }
@@ -247,6 +247,32 @@ export const MediaBox: FC<{
   const mediaDirectory = useMediaDirectory();
   const [loading, setLoading] = useState(false);
 
+  const [connecting, setConnecting] = useState(false);
+  const [driveAccountId, setDriveAccountId] = useState('');
+  const { data: driveData, error: driveError, isLoading: driveLoading } = useSWR(
+    'drive-media-accounts',
+    async () => {
+      const response = await fetch('/media/drive/accounts');
+      if (!response.ok) throw new Error('Could not check your Google Drive connection.');
+      return (await response.json()) as { accounts: Array<{ id: string; email: string }> };
+    }
+  );
+  const driveAccounts = driveData?.accounts ?? [];
+  const driveAccount = driveAccounts.find(({ id }) => id === driveAccountId) ?? driveAccounts[0];
+  const openGoogleConnection = async () => {
+    setConnecting(true);
+    try {
+      const response = await fetch('/google-workspace/connect?drive=1');
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error(data.message || 'Could not connect to Google Drive.');
+      sessionStorage.setItem('google-workspace-return', '/media');
+      window.location.assign(data.url);
+    } catch (error) {
+      toaster.show(error instanceof Error ? error.message : 'Could not connect to Google Drive.', 'warning');
+      setConnecting(false);
+    }
+  };
+
   const allowedFileTypes = {
     image: 'image/*',
     'image-static': 'image/jpeg,image/png',
@@ -256,6 +282,7 @@ export const MediaBox: FC<{
 
   const uppy = useUppyUploader({
     allowedFileTypes: acceptedFiles,
+    accountId: driveAccount?.id,
     onUploadSuccess: async (arr) => {
       await mutate();
       if (standalone) {
@@ -308,7 +335,9 @@ export const MediaBox: FC<{
 
   const addToUpload = useCallback(
     async (e: ChangeEvent<HTMLInputElement>) => {
+      if (!driveAccount) return;
       const files = Array.from(e.target.files || []);
+      e.target.value = '';
       const totalSize = files.reduce((acc, file) => acc + file.size, 0);
 
       if (totalSize > MAX_UPLOAD_SIZE) {
@@ -321,36 +350,16 @@ export const MediaBox: FC<{
         );
         return;
       }
-
-      setLoading(true);
 
       // @ts-ignore
       uppy.addFiles(files);
     },
-    [toaster, t]
+    [toaster, t, driveAccount, uppy]
   );
 
   const dragAndDrop = useCallback(
-    async (event: ClipboardEvent<HTMLDivElement> | File[]) => {
-      // @ts-ignore
-      const clipboardItems = event.map((p) => ({
-        kind: 'file',
-        getAsFile: () => p,
-      }));
-      if (!clipboardItems) {
-        return;
-      }
-
-      const files: File[] = [];
-      // @ts-ignore
-      for (const item of clipboardItems) {
-        if (item.kind === 'file') {
-          const file = item.getAsFile();
-          if (file) {
-            files.push(file);
-          }
-        }
-      }
+    async (files: File[]) => {
+      if (!driveAccount) return;
 
       const totalSize = files.reduce((acc, file) => acc + file.size, 0);
 
@@ -365,13 +374,10 @@ export const MediaBox: FC<{
         return;
       }
 
-      setLoading(true);
-
-      for (const file of files) {
-        uppy.addFile(file);
-      }
+      // @ts-ignore
+      uppy.addFiles(files);
     },
-    [toaster, t]
+    [toaster, t, driveAccount, uppy]
   );
 
   const maximize = useCallback(
@@ -456,6 +462,7 @@ export const MediaBox: FC<{
   }, [selected, mutate, page, t]);
 
   const btn = useMemo(() => {
+    if (!driveAccount) return null;
     return (
       <button
         type="button"
@@ -474,7 +481,7 @@ export const MediaBox: FC<{
         <span className={loading ? 'opacity-0' : undefined}>{t('upload_files', 'Upload files')}</span>
       </button>
     );
-  }, [t, loading]);
+  }, [t, loading, driveAccount]);
 
   const visibleMedia: Media[] = (data?.results || []).filter((media: Media) => {
     if (type === 'video') return hasExtension(media.path, 'mp4');
@@ -488,9 +495,35 @@ export const MediaBox: FC<{
   const showToolbar = isLoading || !!data?.results?.length || !!search;
 
   return (
-    <DropFiles disabled={loading} className="flex min-h-0 flex-1 flex-col" onDrop={dragAndDrop}>
+    <DropFiles disabled={loading || !driveAccount} className="flex min-h-0 flex-1 flex-col" onDrop={dragAndDrop}>
       <div className="flex min-h-0 flex-1 flex-col gap-[14px]">
-        <input type="file" ref={uploaderRef} onChange={addToUpload} className="hidden" multiple />
+        <input type="file" ref={uploaderRef} onChange={addToUpload} accept={acceptedFiles} className="hidden" multiple />
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[12px] border border-newBorder bg-newBgColorInner px-4 py-3">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold">Google Drive</div>
+            <div className="text-xs text-textItemBlur">
+              {driveLoading ? 'Checking connection?' : driveError ? 'Could not check your connection.' : driveAccount ? 'New uploads go directly to your Drive.' : 'Connect your account to upload photos and videos.'}
+            </div>
+          </div>
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            {driveAccount && (
+              <select
+                aria-label="Google Drive upload account"
+                value={driveAccount.id}
+                disabled={loading}
+                onChange={(event) => setDriveAccountId(event.target.value)}
+                className="max-w-full rounded-lg border border-newBorder bg-newBgColorInner px-3 py-2 text-sm"
+              >
+                {driveAccounts.map((account) => <option key={account.id} value={account.id}>{account.email}</option>)}
+              </select>
+            )}
+            {!driveLoading && (
+              <Button secondary={!!driveAccount} disabled={connecting || loading} onClick={openGoogleConnection}>
+                {connecting ? 'Connecting?' : driveAccount ? 'Add or reconnect account' : 'Connect Google Drive'}
+              </Button>
+            )}
+          </div>
+        </div>
         <div
           className={clsx(
             'flex shrink-0 items-center gap-[12px] mobile:flex-wrap',
@@ -569,14 +602,14 @@ export const MediaBox: FC<{
                     : t('no_media_available', 'No media available')}
                 </p>
                 <p className="mt-1 text-[14px] leading-5 text-textItemBlur">
-                  {t('drop_media_or_upload', 'Drag and drop files here, or upload from your device.')}
+                  {driveAccount && t('drop_media_or_upload', 'Drag and drop files here, or upload from your device.')}
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   {btn}
                   <ThirdPartyMediaLibrary onImported={() => mutate()} />
                 </div>
                 <p className="mt-3 text-[12px] text-textItemBlur">
-                  {t('media_upload_limit', 'Up to 1 GB per upload.')}
+                  {driveAccount && 'Images up to 30 MB. MP4 videos up to 1 GB.'}
                 </p>
               </>
             )}

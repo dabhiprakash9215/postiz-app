@@ -3,6 +3,8 @@
 import { EventEmitter } from 'events';
 import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
+import { uploadToGoogleDrive } from '@gitroom/react/helpers/drive.upload';
+import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
@@ -313,6 +315,7 @@ export const MediaComponentInner: FC<{
   const { onClose, onSelect, media } = props;
   const setActivateExitButton = useLaunchStore((e) => e.setActivateExitButton);
   const newFetch = useFetch();
+  const toaster = useToaster();
   const modals = useModals();
   const [newThumbnail, setNewThumbnail] = useState<string | null>(null);
   const [isEditingThumbnail, setIsEditingThumbnail] = useState(false);
@@ -334,35 +337,29 @@ export const MediaComponentInner: FC<{
 
   const save = useCallback(async () => {
     setLoading(true);
-    let path = thumbnail || '';
-    if (newThumbnail) {
-      const blob = await (await fetch(newThumbnail)).blob();
-      const formData = new FormData();
-      formData.append('file', blob, 'media.jpg');
-      formData.append('preventSave', 'true');
-      const data = await (
-        await newFetch('/media/upload-simple', {
-          method: 'POST',
-          body: formData,
-        })
-      ).json();
-      path = data.path;
-    }
-
-    const media = await (
-      await newFetch('/media/information', {
+    try {
+      let path = thumbnail || '';
+      if (newThumbnail) {
+        const blob = await (await fetch(newThumbnail)).blob();
+        path = (await uploadToGoogleDrive(newFetch, blob, 'media.jpg')).path;
+      }
+      const response = await newFetch('/media/information', {
         method: 'POST',
         body: JSON.stringify({
           id: props.media.id,
           alt: altText,
           thumbnail: path,
-          thumbnailTimestamp: thumbnailTimestamp,
+          thumbnailTimestamp,
         }),
-      })
-    ).json();
-
-    onSelect(media);
-    onClose();
+      });
+      if (!response.ok) throw new Error('Could not update media settings.');
+      onSelect(await response.json());
+      onClose();
+    } catch (error) {
+      toaster.show(error instanceof Error ? error.message : 'Could not update media settings.', 'warning');
+    } finally {
+      setLoading(false);
+    }
   }, [altText, newThumbnail, thumbnail, thumbnailTimestamp]);
 
   return (

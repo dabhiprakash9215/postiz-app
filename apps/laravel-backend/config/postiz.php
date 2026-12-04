@@ -23,6 +23,7 @@ return [
     'threads_app_id' => env('THREADS_APP_ID'),
     'threads_app_secret' => env('THREADS_APP_SECRET'),
     'instagram_media_url' => env('INSTAGRAM_MEDIA_URL'),
+    'legacy_dashboard_uploads' => env('POSTIZ_LEGACY_DASHBOARD_UPLOADS', false),
     'instagram_facebook_enabled' => (bool) env('INSTAGRAM_FACEBOOK_ENABLED', false),
     'instagram_app_id' => env('INSTAGRAM_APP_ID'),
     'instagram_app_secret' => env('INSTAGRAM_APP_SECRET'),

@@ -97,7 +97,7 @@ class Dribbble extends OAuthChannel implements PublishSettings
 
         $response = $this->write($post, fn () => $this->client()
             ->withToken($token)
-            ->attach('image', $bytes, $media->original_name ?: 'shot.png')
+            ->attach('image', $bytes, $media->drive_file_id ? $media->uploadName() : ($media->original_name ?: 'shot.png'))
             ->post('https://api.dribbble.com/v2/shots', $payload));
 
         $location = $response->header('Location') ?: null;

@@ -35,13 +35,15 @@ class GoogleWorkspaceController
 
         $org = $request->attributes->get('organization');
         $state = bin2hex(random_bytes(24));
+        $driveOnly = $request->boolean('drive');
 
         Cache::put("google-workspace:oauth:{$state}", [
             'organization_id' => $org->id,
             'user_id' => $request->user()->id,
+            'drive_only' => $driveOnly,
         ], now()->addMinutes(10));
 
-        return response()->json(['url' => $this->google->authUrl($state)]);
+        return response()->json(['url' => $this->google->authUrl($state, $driveOnly)]);
     }
 
     public function callback(Request $request): JsonResponse
@@ -67,8 +69,12 @@ class GoogleWorkspaceController
 
         $granted = explode(' ', $result['scope']);
         $calendarGranted = in_array('https://www.googleapis.com/auth/calendar.events', $granted, true);
-        $sheetsGranted = in_array('https://www.googleapis.com/auth/drive.file', $granted, true);
-        if (! $calendarGranted && ! $sheetsGranted) {
+        $driveGranted = in_array(GoogleWorkspaceService::DRIVE_SCOPE, $granted, true);
+        $driveOnly = (bool) ($identity['drive_only'] ?? false);
+        if ($driveOnly && ! $driveGranted) {
+            return response()->json(['message' => 'Allow Google Drive access to upload media.'], 422);
+        }
+        if (! $calendarGranted && ! $driveGranted) {
             return response()->json(['message' => 'Allow Google Calendar or Google Sheets access to connect the account.'], 422);
         }
 
@@ -81,12 +87,15 @@ class GoogleWorkspaceController
         $account->picture = $result['picture'];
         $account->setRawTokens($result['access_token'], $result['refresh_token']);
         $account->token_expires_at = now()->addSeconds($result['expires_in']);
-        $account->calendar_enabled = $calendarGranted;
-        $account->sheets_enabled = $sheetsGranted;
+        $account->drive_granted = $driveGranted;
+        if (! $driveOnly || ! $account->exists) {
+            $account->calendar_enabled = ! $driveOnly && $calendarGranted;
+            $account->sheets_enabled = ! $driveOnly && $driveGranted;
+        }
         $account->last_error = null;
         $account->save();
 
-        if ($account->sheets_enabled && ! $account->spreadsheet_id) {
+        if (! $driveOnly && $account->sheets_enabled && ! $account->spreadsheet_id) {
             try {
                 $this->google->createSpreadsheet($account);
             } catch (Throwable $e) {
@@ -95,11 +104,12 @@ class GoogleWorkspaceController
             }
         }
 
-        $queued = $this->google->queueFullSync($account);
+        $queued = $driveOnly ? 0 : $this->google->queueFullSync($account);
 
         return response()->json([
             'account' => $this->serializeAccount($account),
             'queued' => $queued,
+            'returnTo' => $driveOnly ? '/media' : '/google-workspace',
         ]);
     }
 
@@ -274,6 +284,7 @@ class GoogleWorkspaceController
             'picture' => $account->picture,
             'calendar_enabled' => $account->calendar_enabled,
             'sheets_enabled' => $account->sheets_enabled,
+            'drive_granted' => $account->drive_granted,
             'spreadsheet_url' => $account->spreadsheet_url,
             'last_error' => $account->last_error,
             'last_synced_at' => $account->last_synced_at?->toISOString(),

@@ -20,6 +20,7 @@ use RuntimeException;
  */
 class GoogleWorkspaceService
 {
+    public const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
     public const CALENDAR_WORKFLOW = 'google.calendar-sync';
     public const SHEETS_WORKFLOW = 'google.sheets-sync';
     // Queues the publish reminder of one post; reminders only run while a calendar is connected.
@@ -57,7 +58,7 @@ class GoogleWorkspaceService
         return max(1, (int) config('postiz.publish_reminder_minutes', 15));
     }
 
-    public function authUrl(string $state): string
+    public function authUrl(string $state, bool $driveOnly = false): string
     {
         if (! $this->isConfigured()) {
             throw new RuntimeException('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured.');
@@ -67,13 +68,11 @@ class GoogleWorkspaceService
             'client_id' => config('postiz.google_client_id'),
             'redirect_uri' => $this->redirectUri(),
             'response_type' => 'code',
-            // calendar.events: manage events only (no calendar settings).
-            // drive.file: only the spreadsheets this app creates, not the user's Drive.
             'scope' => implode(' ', [
                 'https://www.googleapis.com/auth/userinfo.email',
                 'https://www.googleapis.com/auth/userinfo.profile',
-                'https://www.googleapis.com/auth/calendar.events',
-                'https://www.googleapis.com/auth/drive.file',
+                ...($driveOnly ? [] : ['https://www.googleapis.com/auth/calendar.events']),
+                self::DRIVE_SCOPE,
             ]),
             'access_type' => 'offline',
             'prompt' => 'consent',

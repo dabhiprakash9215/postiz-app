@@ -10,6 +10,7 @@ use App\Http\Controllers\ClippingController;
 use App\Http\Controllers\CopilotController;
 use App\Http\Controllers\GmailController;
 use App\Http\Controllers\GoogleWorkspaceController;
+use App\Http\Controllers\DriveMediaController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\IntegrationController;
 use App\Http\Controllers\MediaController;
@@ -224,8 +225,11 @@ Route::middleware(CheckRequestOrigin::class)->group(function (): void {
 
             Route::prefix('media')->controller(MediaController::class)->group(function (): void {
                 Route::get('/', 'index');
-                Route::post('upload-server', 'upload');
-                Route::post('upload-simple', 'upload');
+                Route::get('drive/accounts', [DriveMediaController::class, 'accounts']);
+                Route::post('drive/uploads', [DriveMediaController::class, 'start'])->middleware('throttle:60,1');
+                Route::post('drive/uploads/{upload}', [DriveMediaController::class, 'complete'])->whereUuid('upload')->middleware('throttle:90,1');
+                Route::post('upload-server', 'dashboardUpload');
+                Route::post('upload-simple', 'dashboardUpload');
                 Route::post('information', 'information');
                 Route::post('widget-session', 'createUploadSession');
                 Route::get('video-options', 'videoOptions');

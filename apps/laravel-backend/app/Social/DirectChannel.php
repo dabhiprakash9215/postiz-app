@@ -10,7 +10,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Media\MediaContent;
 
 abstract class DirectChannel
 {
@@ -72,7 +72,7 @@ abstract class DirectChannel
 
     protected function image(Media $media): string
     {
-        $bytes = Storage::disk('local')->get($media->disk_path);
+        $bytes = app(MediaContent::class)->bytes($media);
         if ($bytes === null) {
             throw new PublishException('An image is missing from local storage.', retryable: false);
         }
