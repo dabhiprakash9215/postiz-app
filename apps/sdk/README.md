@@ -8,6 +8,8 @@ You can start by installing the package:
 npm install @postiz/node
 ```
 
+To build from this repository, install the frontend dependencies with `npm ci` in `apps/react-frontend`. Then run `npm ci` and `npm run build` in `apps/sdk`.
+
 ## Usage
 ```typescript
 import Postiz from '@postiz/node';

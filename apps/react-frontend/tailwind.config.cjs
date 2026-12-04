@@ -5,7 +5,6 @@ module.exports = {
   content: [
     path.join(__dirname, './index.html'),
     path.join(__dirname, './src/**/*.{ts,tsx,html}'),
-    path.join(__dirname, '../../libraries/**/*.{ts,tsx,html}'),
   ],
   theme: {
     extend: {

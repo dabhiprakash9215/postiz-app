@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "target": "ES2020",
     "useDefineForClassFields": true,
@@ -21,10 +21,9 @@
     "baseUrl": ".",
     "paths": {
       "@gitroom/frontend/*": ["./src/frontend/*"],
-      "@gitroom/helpers/*": ["../../libraries/helpers/src/*"],
-      "@gitroom/react/*": ["../../libraries/react-shared-libraries/src/*"],
-      "@gitroom/plugins/*": ["../../libraries/plugins/src/*"],
-      "@gitroom/nestjs-libraries/*": ["../../libraries/nestjs-libraries/src/*"],
+      "@gitroom/helpers/*": ["./src/shared/helpers/src/*"],
+      "@gitroom/react/*": ["./src/shared/react-shared-libraries/src/*"],
+      "@gitroom/nestjs-libraries/*": ["./src/shared/nestjs-libraries/src/*"],
       "next/navigation": ["./src/shims/next-navigation.ts"],
       "next/link": ["./src/shims/next-link.tsx"],
       "next/dynamic": ["./src/shims/next-dynamic.tsx"],

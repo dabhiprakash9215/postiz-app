@@ -1,17 +1,15 @@
 # Hostinger staging and migration rehearsal
 
-Use a separate staging hostname, database, application key and social accounts. Next.js serves the dashboard and Laravel runs the API and scheduled publisher.
+Use separate staging hostnames, a database, an application key and social accounts. Serve the static React dashboard and run Laravel for the API and scheduled publisher.
 
 ## Hostinger deployment
 
 | Location | Example | Settings |
 | --- | --- | --- |
-| Next.js dashboard | https://staging.example.com | Set FRONTEND_URL to this origin and both NEXT_PUBLIC_BACKEND_URL and BACKEND_INTERNAL_URL to https://api.staging.example.com/api. Leave NOT_SECURED unset. Build from the monorepo with its lockfile and start the frontend workspace. |
+| React dashboard | https://staging.example.com | Set `VITE_FRONTEND_URL=https://staging.example.com` and `VITE_BACKEND_URL=https://api.staging.example.com/api` before building. Serve the frontend `dist/` directory. |
 | Laravel API | https://api.staging.example.com | Set APP_URL to this origin, FRONTEND_URL to https://staging.example.com, POSTIZ_COOKIE_DOMAIN to staging.example.com, and POSTIZ_SECURE_COOKIES to true. Set APP_ENV to staging and APP_DEBUG to false. Set the dedicated MySQL host, port, database, user and password from hPanel. |
 
-Hostinger lists Node.js Web Apps on Business/Unlimited and Cloud plans. If the dashboard plan lacks Node.js Web Apps, deploy Next.js to a Node-capable host and point its custom staging hostname there. The dashboard uses Next.js server-side routes. The API subdomain shares the staging dashboard's cookie domain. [Hostinger Node.js Web Apps](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/)
-
-Build from the repository root with `pnpm install --frozen-lockfile` and `pnpm --filter ./apps/frontend run build`. Provide the three frontend URLs to the build environment and runtime. For platforms that supply a `PORT`, start with `pnpm --filter ./apps/frontend exec next start` so Next.js reads that port.
+From `apps/react-frontend`, run `npm ci` and `npm run build`. Configure the dashboard host to serve `index.html` for client routes such as `/launches` and OAuth callbacks. The API subdomain shares the staging dashboard's cookie domain.
 
 1. Create the API PHP website, dedicated database and database user in hPanel. Enable HTTPS and SSH if available. Confirm the web and CLI PHP versions separately, PHP 8.2 or newer within the Composer constraints, PDO MySQL, and outbound HTTPS to the configured providers. [Hostinger PHP configuration](https://www.hostinger.com/support/1583467-how-to-check-the-php-information-of-your-website-in-hostinger/)
 2. Deploy [apps/laravel-backend](../apps/laravel-backend) with its public directory as the web root. If hPanel fixes the root to public_html, keep the app in a private sibling directory. Copy only the contents of public, including .htaccess, into public_html. If the sibling is named laravel, update the three paths in the copied index.php to ../laravel/storage/framework/maintenance.php, ../laravel/vendor/autoload.php and ../laravel/bootstrap/app.php. Verify that /.env, /vendor/ and /storage/ are inaccessible over HTTPS.
@@ -97,7 +95,7 @@ Recheck the old namespace immediately before enabling Laravel cron. Record the c
 
 1. Pause staging writes. Back up MySQL consistently and copy private Laravel storage and the application key. Preserve the old backend URLs, frontend deployment and worker settings.
 2. Restore the dump and the corresponding media into separate database and storage directories. Verify readiness, sign-in, image retrieval, counts and publication receipts with the restored scheduler paused.
-3. Rehearse changing both Next.js backend URLs and deploying the new build. Confirm sign-in and calendar requests on the intended API. Revert both URLs and redeploy the previous build while the schedulers are paused. Resume the designated scheduler after confirming traffic and job ownership.
+3. Rehearse changing `VITE_BACKEND_URL` and deploying the frontend build. Confirm sign-in and calendar requests reach the intended API. Redeploy the previous build while the schedulers are paused. Resume the designated scheduler after confirming traffic and job ownership.
 4. If Laravel accepted writes or reached a provider after the backup, reconcile those changes and receipts before resuming legacy publishing.
 
-For a local rehearsal, generate PostgreSQL DDL from the repository's Prisma schema using pnpm exec prisma migrate diff --from-empty --to-schema-datamodel libraries/nestjs-libraries/src/database/prisma/schema.prisma --script. Apply the DDL to a disposable PostgreSQL database, then load [the synthetic fixture](../apps/laravel-backend/operations/rehearsal-fixture.sql). To test file transfer, supply a small valid PNG with the filename 00000000-0000-4000-8000-000000000010 in the source media directory. Then run the export and import above.
+For a local rehearsal, run `npm exec -- prisma migrate diff --from-empty --to-schema-datamodel src/shared/nestjs-libraries/src/database/prisma/schema.prisma --script` from `apps/react-frontend` to generate PostgreSQL DDL from the legacy Prisma schema. Apply the DDL to a disposable PostgreSQL database, then load [the synthetic fixture](../apps/laravel-backend/operations/rehearsal-fixture.sql). To test file transfer, supply a small valid PNG with the filename 00000000-0000-4000-8000-000000000010 in the source media directory. Then run the export and import above.

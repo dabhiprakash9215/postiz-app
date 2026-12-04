@@ -10,13 +10,13 @@ export default defineConfig({
   ],
   publicDir: 'public',
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
       '@gitroom/frontend': path.resolve(__dirname, './src/frontend'),
-      '@gitroom/react': path.resolve(__dirname, '../../libraries/react-shared-libraries/src'),
-      '@gitroom/helpers': path.resolve(__dirname, '../../libraries/helpers/src'),
-      '@gitroom/plugins': path.resolve(__dirname, '../../libraries/plugins/src'),
-      '@gitroom/nestjs-libraries': path.resolve(__dirname, '../../libraries/nestjs-libraries/src'),
-      'buffer': path.resolve(__dirname, '../../node_modules/buffer/index.js'),
+      '@gitroom/react': path.resolve(__dirname, './src/shared/react-shared-libraries/src'),
+      '@gitroom/helpers': path.resolve(__dirname, './src/shared/helpers/src'),
+      '@gitroom/nestjs-libraries': path.resolve(__dirname, './src/shared/nestjs-libraries/src'),
+      'buffer': path.resolve(__dirname, './node_modules/buffer/index.js'),
       'next/navigation': path.resolve(__dirname, './src/shims/next-navigation.ts'),
       'next/link': path.resolve(__dirname, './src/shims/next-link.tsx'),
       'next/dynamic': path.resolve(__dirname, './src/shims/next-dynamic.tsx'),

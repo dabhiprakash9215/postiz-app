@@ -5,7 +5,8 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "publish": "tsup && pnpm publish --access public"
+    "build": "tsup",
+    "prepack": "npm run build"
   },
   "files": [
     "dist"
@@ -19,5 +20,10 @@
   "license": "AGPL-3.0",
   "dependencies": {
     "node-fetch": "^3.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "18.19.130",
+    "tsup": "8.5.1",
+    "typescript": "5.5.4"
   }
 }
